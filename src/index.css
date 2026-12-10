@@ -1,0 +1,135 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #faf6f0;
+    color: #3d0914;
+    font-family: var(--font-sans);
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+}
+
+/* Crisp warm sketchbook paper canvas with ultra-subtle dot/grain feel */
+.booth-paper-canvas {
+  background-color: #faf6f0;
+  background-image: radial-gradient(rgba(92, 14, 30, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+  position: relative;
+}
+
+/* Hand-sketched red-wine curtain folds (flat editorial zine style, no glossy blur) */
+.sketch-curtain {
+  background-color: #741225;
+  background-image: repeating-linear-gradient(
+    90deg,
+    #5d0d1d 0px,
+    #5d0d1d 3px,
+    #781327 3px,
+    #781327 24px,
+    #88192e 24px,
+    #88192e 28px,
+    #741225 28px,
+    #741225 46px
+  );
+}
+
+/* Signature Monbooth crisp ink offset shadow */
+.zine-shadow {
+  box-shadow: 5px 5px 0px #4a0916;
+}
+
+.zine-shadow-sm {
+  box-shadow: 3px 3px 0px #4a0916;
+}
+
+/* Tactile printed photo strip shadow */
+.print-strip-shadow {
+  box-shadow:
+    0 14px 28px -10px rgba(74, 9, 22, 0.24),
+    0 2px 6px rgba(74, 9, 22, 0.14),
+    0 0 0 1px rgba(74, 9, 22, 0.12);
+}
+
+/* Deep espresso-wine studio canvas matching the 3-column Monbooth studio */
+.studio-wine-canvas {
+  background-color: #3a1111;
+  color: #f6e9d7;
+}
+
+.studio-scrollbar::-webkit-scrollbar {
+  width: 5px;
+}
+.studio-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.studio-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(246, 233, 215, 0.35);
+  border-radius: 9999px;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Dedicated 10.2 x 15 cm (4x6 inch) borderless print layout */
+@media print {
+  @page {
+    size: 102mm 150mm;
+    margin: 0;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  #print-sheet-root,
+  #print-sheet-root * {
+    visibility: visible;
+  }
+
+  #print-sheet-root {
+    position: fixed;
+    inset: 0;
+    width: 102mm;
+    height: 150mm;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff;
+    margin: 0;
+    padding: 0;
+  }
+
+  #print-sheet-root img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Noir & Noël Photobooth",
+  "description": "Red-wine vintage Christmas photobooth for iPad with external camera support, 4-photo vertical strips, vintage film filters, and instant QR & AirDrop sharing.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

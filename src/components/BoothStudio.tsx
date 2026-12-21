@@ -7,6 +7,7 @@ import {
   Download,
   ImagePlus,
   Loader2,
+  Maximize2,
   Printer,
   RefreshCw,
   Share,
@@ -14,7 +15,7 @@ import {
   Upload,
 } from 'lucide-react';
 import QRCode from 'qrcode';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCameraStream } from '../hooks/useCameraStream';
 import {
   BoothSettings,
@@ -28,7 +29,7 @@ import {
 } from '../types/booth';
 import { shareOrDownloadImage, triggerFileDownload } from '../utils/shareActions';
 import { playCountdownTick, playShutterSound } from '../utils/sound';
-import { ComposedOutput, composePhotoStrip, composeStripPreview, getPreviewPhotoSlots } from '../utils/stripComposer';
+import { ComposedOutput, composeBoothPreview, composePhotoStrip, composeStripPreview, getPreviewPhotoSlots } from '../utils/stripComposer';
 
 type RightStep = 1 | 2 | 3 | 4;
 
@@ -75,6 +76,7 @@ export function BoothStudio({
   const [flashVisible, setFlashVisible] = useState(false);
 
   const [livePreview, setLivePreview] = useState<ComposedOutput | null>(null);
+  const [largePreviewSrc, setLargePreviewSrc] = useState('');
   const [templateThumbs, setTemplateThumbs] = useState<Partial<Record<FrameId, string>>>({});
 
   // Step 4 QR / Share state
@@ -91,6 +93,11 @@ export function BoothStudio({
   const mountedRef = useRef(true);
   const slotFileInputRef = useRef<HTMLInputElement | null>(null);
   const editorRef = useRef<HTMLDivElement | null>(null);
+  const previewDialogRef = useRef<HTMLDialogElement | null>(null);
+  const publishRequest = useRef<AbortController | null>(null);
+  const updateSelectedCamera = useCallback((deviceId: string) => {
+    onUpdateSettings({ selectedCameraId: deviceId });
+  }, [onUpdateSettings]);
 
   const {
     videoRef,
@@ -103,7 +110,7 @@ export function BoothStudio({
   } = useCameraStream({
     active: inputMode === 'camera',
     selectedCameraId: settings.selectedCameraId,
-    onSelectCamera: (deviceId) => onUpdateSettings({ selectedCameraId: deviceId }),
+    onSelectCamera: updateSelectedCamera,
   });
 
   const clearAllTimers = useCallback(() => {
@@ -117,6 +124,8 @@ export function BoothStudio({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      publishRequest.current?.abort();
+      publishRequest.current = null;
       clearAllTimers();
     };
   }, [clearAllTimers]);
@@ -142,7 +151,7 @@ export function BoothStudio({
   // Re-compose the center LIVE PRINT PREVIEW whenever shots, filter, frame, grain, or event copy change
   useEffect(() => {
     let cancelled = false;
-    composePhotoStrip({
+    composeBoothPreview({
       photos: shots,
       filterId,
       frameId,
@@ -159,6 +168,18 @@ export function BoothStudio({
 
     return () => {
       cancelled = true;
+    };
+  }, [shots, filterId, frameId, grainEnabled, settings]);
+
+  const getExport = useMemo(() => {
+    let pending: Promise<ComposedOutput> | undefined;
+    return () => {
+      pending ??= composePhotoStrip({ photos: shots, filterId, frameId, grainEnabled, settings })
+        .catch((error: unknown) => {
+          pending = undefined;
+          throw error;
+        });
+      return pending;
     };
   }, [shots, filterId, frameId, grainEnabled, settings]);
 
@@ -198,6 +219,9 @@ export function BoothStudio({
   // Invalidate published QR whenever photos/style change after publishing
   useEffect(() => {
     if (!initialSharedRecord) {
+      publishRequest.current?.abort();
+      publishRequest.current = null;
+      setIsPublishing(false);
       setSharedRecord(null);
       setQrDataUrl('');
     }
@@ -408,26 +432,20 @@ export function BoothStudio({
   };
 
   const publishStripForQr = useCallback(async () => {
+    if (publishRequest.current) return;
     const filled = shots.filter(Boolean);
     if (filled.length === 0) {
       setPublishError('Cần ít nhất 1 ảnh để tạo mã QR.');
       return;
     }
 
+    const controller = new AbortController();
+    publishRequest.current = controller;
     setIsPublishing(true);
     setPublishError('');
     try {
-      const output =
-        shots.every(Boolean) && livePreview
-          ? livePreview
-          : await composePhotoStrip({
-              photos: shots,
-              filterId,
-              frameId,
-              grainEnabled,
-              settings,
-              showEmptyPlaceholders: false,
-            });
+      const output = await composePhotoStrip({ photos: shots, filterId, frameId, grainEnabled, settings }, 'qr');
+      if (controller.signal.aborted) return;
 
       const filterName = activeFilterSpec.name;
       const frameName =
@@ -437,6 +455,7 @@ export function BoothStudio({
 
       const res = await fetch('/api/strips', {
         method: 'POST',
+        signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           stripDataUrl: output.stripDataUrl,
@@ -453,13 +472,18 @@ export function BoothStudio({
       }
 
       const data = (await res.json()) as { strip: SharedStripRecord };
-      setSharedRecord(data.strip);
+      if (!controller.signal.aborted) setSharedRecord(data.strip);
     } catch {
-      setPublishError('Không tạo được mã QR. Bạn vẫn có thể chia sẻ hoặc lưu ảnh.');
+      if (!controller.signal.aborted) {
+        setPublishError('Không tạo được mã QR. Bạn vẫn có thể chia sẻ hoặc lưu ảnh.');
+      }
     } finally {
-      setIsPublishing(false);
+      if (publishRequest.current === controller) {
+        publishRequest.current = null;
+        setIsPublishing(false);
+      }
     }
-  }, [activeFilterSpec.name, filterId, frameId, grainEnabled, livePreview, settings, shots]);
+  }, [activeFilterSpec.name, filterId, frameId, grainEnabled, settings, shots]);
 
   const goToStep = (next: RightStep) => {
     setRightStep(next);
@@ -472,8 +496,38 @@ export function BoothStudio({
   const shareUrl = sharedRecord
     ? `${window.location.origin}${sharedRecord.sharePath}`
     : '';
-  const activeStripSrc = sharedRecord?.stripUrl || livePreview?.stripDataUrl || '';
-  const activePrintSrc = sharedRecord?.printUrl || livePreview?.printSheetDataUrl || activeStripSrc;
+  const hasPhotos = Boolean(sharedRecord) || filledCount > 0;
+
+  const withExportSource = async (format: 'strip' | 'print', action: (src: string) => void | Promise<void>) => {
+    try {
+      if (sharedRecord && !filledCount) {
+        await action(format === 'strip' ? sharedRecord.stripUrl : sharedRecord.printUrl);
+      } else {
+        const { stripDataUrl, printSheetDataUrl } = await getExport();
+        await action(format === 'strip' ? stripDataUrl : printSheetDataUrl);
+      }
+      return true;
+    } catch {
+      showToast('Chưa xuất được ảnh. Thử lại nhé.');
+      return false;
+    }
+  };
+
+  const openLargePreview = () => {
+    const dialog = previewDialogRef.current;
+    if (!dialog) return;
+    setLargePreviewSrc('');
+    dialog.showModal();
+    if (!hasPhotos) {
+      setLargePreviewSrc(previewFormat === 'strip' ? livePreview?.stripDataUrl ?? '' : livePreview?.printSheetDataUrl ?? '');
+      return;
+    }
+    void withExportSource(previewFormat, (src) => {
+      if (dialog.open) setLargePreviewSrc(src);
+    }).then((opened) => {
+      if (!opened && dialog.open) dialog.close();
+    });
+  };
 
   return (
     <section className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6">
@@ -528,7 +582,7 @@ export function BoothStudio({
           </div>
 
           {/* Main Viewfinder or Upload Dropzone */}
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-[#F6E9D7]/30 bg-[#1E0708]">
+          <div className="relative aspect-[5/3] w-full overflow-hidden rounded-2xl border border-[#F6E9D7]/30 bg-[#1E0708]">
             {inputMode === 'camera' ? (
               <>
                 <video
@@ -850,6 +904,14 @@ export function BoothStudio({
               ? 'Chạm vào một ô trên dải ảnh để chỉnh.'
               : 'Bản in 4×6 · Hai dải, mỗi dải 4 tấm'}
           </p>
+          <button
+            type="button"
+            disabled={!livePreview && !sharedRecord}
+            onClick={openLargePreview}
+            className="mt-2 inline-flex min-h-12 items-center gap-2 rounded-full border border-[#F6E9D7]/40 px-4 text-sm font-bold text-[#F6E9D7] hover:bg-[#F6E9D7]/10 disabled:opacity-40"
+          >
+            <Maximize2 className="h-4 w-4" /> Xem lớn
+          </button>
         </div>
 
         {/* ============================================================
@@ -1268,17 +1330,16 @@ export function BoothStudio({
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    disabled={!activeStripSrc}
-                    onClick={async () => {
-                      if (!activeStripSrc) return;
+                    disabled={!hasPhotos}
+                    onClick={() => withExportSource('strip', async (src) => {
                       const res = await shareOrDownloadImage(
-                        activeStripSrc,
+                        src,
                         `noir-noel-${sharedRecord?.id || 'strip'}.jpg`,
                         settings.eventTitle
                       );
                       if (res === 'shared') showToast('Đã chia sẻ ảnh.');
                       else if (res === 'downloaded') showToast('Đã tải dải ảnh về.');
-                    }}
+                    })}
                     className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#F6E9D7] px-3 font-mono text-sm font-bold text-[#3A1111] hover:bg-white disabled:opacity-40"
                   >
                     <Share className="h-3.5 w-3.5" />
@@ -1287,8 +1348,8 @@ export function BoothStudio({
 
                   <button
                     type="button"
-                    disabled={!activePrintSrc}
-                    onClick={() => activePrintSrc && onPrintSheet(activePrintSrc)}
+                    disabled={!hasPhotos}
+                    onClick={() => withExportSource('print', onPrintSheet)}
                     className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#F6E9D7]/45 px-3 font-mono text-sm font-bold text-[#F6E9D7] hover:bg-[#F6E9D7]/10 disabled:opacity-40"
                   >
                     <Printer className="h-3.5 w-3.5" />
@@ -1297,14 +1358,10 @@ export function BoothStudio({
 
                   <button
                     type="button"
-                    disabled={!activeStripSrc}
-                    onClick={() =>
-                      activeStripSrc &&
-                      triggerFileDownload(
-                        activeStripSrc,
-                        `noir-noel-${sharedRecord?.id || 'strip'}.jpg`
-                      )
-                    }
+                    disabled={!hasPhotos}
+                    onClick={() => withExportSource('strip', (src) =>
+                      triggerFileDownload(src, `noir-noel-${sharedRecord?.id || 'strip'}.jpg`)
+                    )}
                     className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-[#F6E9D7]/28 px-3 font-mono text-sm text-[#DFC4B8] hover:border-[#F6E9D7] hover:text-[#F6E9D7] disabled:opacity-40"
                   >
                     <Download className="h-3.5 w-3.5" />
@@ -1313,14 +1370,10 @@ export function BoothStudio({
 
                   <button
                     type="button"
-                    disabled={!activePrintSrc}
-                    onClick={() =>
-                      activePrintSrc &&
-                      triggerFileDownload(
-                        activePrintSrc,
-                        `noir-noel-${sharedRecord?.id || 'print'}-10x15cm.jpg`
-                      )
-                    }
+                    disabled={!hasPhotos}
+                    onClick={() => withExportSource('print', (src) =>
+                      triggerFileDownload(src, `noir-noel-${sharedRecord?.id || 'print'}-10x15cm.jpg`)
+                    )}
                     className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-[#F6E9D7]/28 px-3 font-mono text-sm text-[#DFC4B8] hover:border-[#F6E9D7] hover:text-[#F6E9D7] disabled:opacity-40"
                   >
                     <Download className="h-3.5 w-3.5" />
@@ -1378,6 +1431,28 @@ export function BoothStudio({
           </div>
         </div>
       </div>
+      <dialog
+        ref={previewDialogRef}
+        aria-labelledby="large-photo-preview-title"
+        onClose={() => setLargePreviewSrc('')}
+        className="m-auto max-h-[94dvh] w-[min(94vw,56rem)] overflow-y-auto rounded-2xl border border-[#F6E9D7]/35 bg-[#340E0F] text-[#F6E9D7] backdrop:bg-black/75"
+      >
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-[#F6E9D7]/20 bg-[#340E0F] px-4 py-2">
+          <h2 id="large-photo-preview-title" className="text-base font-bold">
+            {previewFormat === 'strip' ? 'Dải ảnh 2×6' : 'Bản in 4×6'}
+          </h2>
+          <button type="button" onClick={() => previewDialogRef.current?.close()} className="min-h-12 rounded-full border border-[#F6E9D7]/45 px-4 text-sm font-bold">
+            Đóng
+          </button>
+        </div>
+        <div className="p-4">
+          {largePreviewSrc ? (
+            <img src={largePreviewSrc} alt="Ảnh xem ở kích thước lớn" className={`mx-auto w-full rounded-sm ${previewFormat === 'strip' ? 'max-w-lg' : ''}`} />
+          ) : (
+            <p role="status" className="p-8 text-center">Đang ghép ảnh rõ nét…</p>
+          )}
+        </div>
+      </dialog>
     </section>
   );
 }

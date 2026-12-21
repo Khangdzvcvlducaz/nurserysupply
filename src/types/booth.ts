@@ -192,7 +192,7 @@ export const DEFAULT_BOOTH_SETTINGS: BoothSettings = {
   soundEnabled: true,
   defaultFilterId: 'mulled-wine',
   defaultFrameId: 'bordeaux-santa',
-  grainEnabled: true,
+  grainEnabled: false,
   customFrameDataUrl: null,
   hostPin: '',
 };

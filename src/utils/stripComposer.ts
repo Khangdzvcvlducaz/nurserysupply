@@ -11,6 +11,10 @@ import {
 const STRIP_W = 600;
 const STRIP_H = 1765;
 const PRINT_W = 1200;
+const EXPORT_SCALE = 2;
+// Budget for the base64 images together, with room for JSON fields under Vercel's 4.5 MB request limit.
+const QR_STRIP_BUDGET = 1_400_000;
+const QR_SHEET_BUDGET = 2_850_000;
 
 type BuiltInFrameId = Exclude<FrameId, 'custom'>;
 
@@ -83,7 +87,7 @@ function applyVintageGrade(
     return ((seed & 0xffff) / 0xffff - 0.5) * 2;
   };
 
-  const grainAmount = grainEnabled ? (filterId === 'silver-bw' ? 16 : 11) : 0;
+  const grainAmount = grainEnabled ? (filterId === 'silver-bw' ? 8 : 6) : 0;
 
   for (let i = 0; i < d.length; i += 4) {
     let r = d[i];
@@ -201,6 +205,31 @@ function colorDistance(first: Uint8ClampedArray, firstIndex: number, second: Uin
   );
 }
 
+function fillPlaceholderFringes(mask: ImageData, original: Uint8ClampedArray) {
+  const { width, height, data } = mask;
+  const base = data.slice();
+  const rowOffset = width * 4;
+
+  for (let y = 2; y < height - 2; y++) {
+    for (let x = 2; x < width - 2; x++) {
+      const i = y * rowOffset + x * 4;
+      if (base[i + 3] === 255) continue;
+
+      const red = original[i];
+      const green = original[i + 1];
+      const blue = original[i + 2];
+      const sky = green >= 224 && blue >= 236 && red <= green + 5;
+      const hills = green >= 155 && red >= 120 && red + 6 <= green && blue + 8 <= green;
+      if (!sky && !hills) continue;
+
+      // Close thin seams in the sky and hills while retaining larger decoration shapes.
+      const betweenRows = base[i + 3 - 2 * rowOffset] >= 240 && base[i + 3 + 2 * rowOffset] >= 240;
+      const betweenColumns = base[i + 3 - 8] >= 240 && base[i + 3 + 8] >= 240;
+      if (betweenRows || betweenColumns) data[i + 3] = 255;
+    }
+  }
+}
+
 function createSlotMask(image: HTMLImageElement, reference: HTMLCanvasElement, slot: PhotoSlot): PreparedSlot {
   const { x, y, width, height, radius } = slot;
   const { canvas: mask, ctx } = createCanvas(width, height, true);
@@ -231,6 +260,7 @@ function createSlotMask(image: HTMLImageElement, reference: HTMLCanvasElement, s
       pixels.data[index + 3] = difference <= 12 ? 255 : Math.round(255 * Math.max(0, (25 - difference) / 13));
     }
   }
+  fillPlaceholderFringes(pixels, original);
   ctx.putImageData(pixels, 0, 0);
   return { ...slot, mask };
 }
@@ -262,17 +292,20 @@ function drawSlot(
   photo: HTMLImageElement | null | undefined,
   index: number,
   options: ComposeStripOptions,
+  resolution: number,
 ) {
   const { x, y, width, height, radius, mask } = slot;
   const { canvas, ctx } = buffer;
   // Resizing the shared buffer also resets its drawing state between slots.
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = width * resolution;
+  canvas.height = height * resolution;
+  ctx.imageSmoothingQuality = 'high';
 
   if (photo) {
-    drawCover(ctx, photo, width, height);
-    applyVintageGrade(ctx, width, height, options.filterId, options.grainEnabled);
+    drawCover(ctx, photo, canvas.width, canvas.height);
+    applyVintageGrade(ctx, canvas.width, canvas.height, options.filterId, options.grainEnabled);
   } else {
+    ctx.scale(resolution, resolution);
     ctx.fillStyle = '#29191d';
     ctx.fillRect(0, 0, width, height);
     if (options.showEmptyPlaceholders) {
@@ -282,17 +315,18 @@ function drawSlot(
       ctx.textBaseline = 'middle';
       ctx.fillText(`+ ${index + 1}`, width / 2, height / 2);
     }
+    ctx.resetTransform();
   }
 
   if (mask) {
     ctx.globalCompositeOperation = 'destination-in';
-    ctx.drawImage(mask, 0, 0);
-    target.drawImage(canvas, x, y);
+    ctx.drawImage(mask, 0, 0, canvas.width, canvas.height);
+    target.drawImage(canvas, x, y, width, height);
   } else {
     target.save();
     roundedRectPath(target, x, y, width, height, radius);
     target.clip();
-    target.drawImage(canvas, x, y);
+    target.drawImage(canvas, x, y, width, height);
     target.restore();
   }
 }
@@ -309,33 +343,64 @@ export function getPreviewPhotoSlots(frameId: FrameId) {
 }
 
 export async function composeStripPreview(options: ComposeStripOptions): Promise<string> {
-  return (await renderFrames(options, false)).stripDataUrl;
+  return (await renderFrames(options, false, 1)).stripDataUrl;
 }
 
-export async function composePhotoStrip(options: ComposeStripOptions): Promise<ComposedOutput> {
-  return renderFrames(options, true);
+export async function composeBoothPreview(options: ComposeStripOptions): Promise<ComposedOutput> {
+  return renderFrames(options, true, 1);
 }
 
-async function renderFrames(options: ComposeStripOptions, includePrint: boolean): Promise<ComposedOutput> {
+export async function composePhotoStrip(options: ComposeStripOptions, destination: 'download' | 'qr' = 'download'): Promise<ComposedOutput> {
+  return renderFrames(options, true, EXPORT_SCALE, destination === 'qr');
+}
+
+function releaseCanvas(canvas: HTMLCanvasElement) {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
+function encodeJpeg(canvas: HTMLCanvasElement, quality: number, maxLength = Infinity) {
+  const initial = canvas.toDataURL('image/jpeg', quality);
+  if (initial.length <= maxLength) return initial;
+
+  for (const reducedQuality of [0.94, 0.91, 0.88, 0.84, 0.78, 0.68, 0.54, 0.4, 0.25, 0.12]) {
+    if (reducedQuality >= quality) continue;
+    const compact = canvas.toDataURL('image/jpeg', reducedQuality);
+    if (compact.length <= maxLength) return compact;
+  }
+  throw new Error('Ảnh quá lớn để tạo mã QR.');
+}
+
+async function renderFrames(options: ComposeStripOptions, includePrint: boolean, resolution: number, forQr = false): Promise<ComposedOutput> {
   const photos = await Promise.all(options.photos.slice(0, 4).map((src) =>
     src ? loadImage(src).catch(() => null) : null
   ));
   const buffer = createCanvas(1, 1, true);
-  const strip = createCanvas(STRIP_W, STRIP_H);
+  const strip = createCanvas(STRIP_W * resolution, STRIP_H * resolution);
+  const quality = resolution === 1 ? 0.96 : 0.97;
+  const stripBudget = forQr ? QR_STRIP_BUDGET : Infinity;
+  const printBudget = forQr ? QR_SHEET_BUDGET : Infinity;
+  strip.ctx.imageSmoothingQuality = 'high';
 
   if (options.frameId === 'custom' && options.settings.customFrameDataUrl) {
     const overlay = await loadImage(options.settings.customFrameDataUrl).catch(() => null);
     if (overlay) {
+      strip.ctx.scale(resolution, resolution);
       strip.ctx.fillStyle = '#24070d';
       strip.ctx.fillRect(0, 0, STRIP_W, STRIP_H);
-      CUSTOM_SLOTS.forEach((slot, index) => drawSlot(strip.ctx, buffer, slot, photos[index], index, options));
+      CUSTOM_SLOTS.forEach((slot, index) => drawSlot(strip.ctx, buffer, slot, photos[index], index, options, resolution));
       strip.ctx.drawImage(overlay, 0, 0, STRIP_W, STRIP_H);
-      const stripDataUrl = strip.canvas.toDataURL('image/jpeg', 0.92);
-      if (!includePrint) return { stripDataUrl, printSheetDataUrl: '' };
+      const stripDataUrl = encodeJpeg(strip.canvas, quality, stripBudget);
+      releaseCanvas(buffer.canvas);
+      if (!includePrint) {
+        releaseCanvas(strip.canvas);
+        return { stripDataUrl, printSheetDataUrl: '' };
+      }
 
-      const print = createCanvas(PRINT_W, STRIP_H);
+      const print = createCanvas(PRINT_W * resolution, STRIP_H * resolution);
       print.ctx.drawImage(strip.canvas, 0, 0);
-      print.ctx.drawImage(strip.canvas, STRIP_W, 0);
+      print.ctx.drawImage(strip.canvas, STRIP_W * resolution, 0);
+      print.ctx.scale(resolution, resolution);
       print.ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
       print.ctx.lineWidth = 1.5;
       print.ctx.setLineDash([8, 10]);
@@ -343,24 +408,40 @@ async function renderFrames(options: ComposeStripOptions, includePrint: boolean)
       print.ctx.moveTo(STRIP_W, 0);
       print.ctx.lineTo(STRIP_W, STRIP_H);
       print.ctx.stroke();
-      return { stripDataUrl, printSheetDataUrl: print.canvas.toDataURL('image/jpeg', 0.92) };
+      const printSheetDataUrl = encodeJpeg(print.canvas, quality, printBudget);
+      releaseCanvas(strip.canvas);
+      releaseCanvas(print.canvas);
+      return { stripDataUrl, printSheetDataUrl };
     }
   }
 
   const frameId = options.frameId === 'custom' ? 'bordeaux-santa' : options.frameId;
   const artwork = await loadImage(FRAME_TEMPLATES[frameId].src);
   const sourceWidth = includePrint ? SHEET_WIDTH : SINGLE_STRIP_WIDTH;
-  const sheet = createCanvas(sourceWidth, SHEET_HEIGHT);
+  const sheet = createCanvas(sourceWidth * resolution, SHEET_HEIGHT * resolution);
+  sheet.ctx.scale(resolution, resolution);
+  sheet.ctx.imageSmoothingQuality = 'high';
   sheet.ctx.drawImage(artwork, 0, 0);
   const leftSlots = await getPreparedSlots(frameId, 'left', artwork);
-  leftSlots.forEach((slot, index) => drawSlot(sheet.ctx, buffer, slot, photos[index], index, options));
-  strip.ctx.drawImage(sheet.canvas, 0, 0, SINGLE_STRIP_WIDTH, SHEET_HEIGHT, 0, 0, STRIP_W, STRIP_H);
-  const stripDataUrl = strip.canvas.toDataURL('image/jpeg', 0.92);
-  if (!includePrint) return { stripDataUrl, printSheetDataUrl: '' };
+  leftSlots.forEach((slot, index) => drawSlot(sheet.ctx, buffer, slot, photos[index], index, options, resolution));
+  strip.ctx.drawImage(sheet.canvas, 0, 0, SINGLE_STRIP_WIDTH * resolution, sheet.canvas.height,
+    0, 0, strip.canvas.width, strip.canvas.height);
+  const stripDataUrl = encodeJpeg(strip.canvas, quality, stripBudget);
+  releaseCanvas(strip.canvas);
+  if (!includePrint) {
+    releaseCanvas(buffer.canvas);
+    releaseCanvas(sheet.canvas);
+    return { stripDataUrl, printSheetDataUrl: '' };
+  }
 
   const rightSlots = await getPreparedSlots(frameId, 'right', artwork);
-  rightSlots.forEach((slot, index) => drawSlot(sheet.ctx, buffer, slot, photos[index], index, options));
-  const print = createCanvas(PRINT_W, STRIP_H);
-  print.ctx.drawImage(sheet.canvas, 0, 0, PRINT_W, STRIP_H);
-  return { stripDataUrl, printSheetDataUrl: print.canvas.toDataURL('image/jpeg', 0.92) };
+  rightSlots.forEach((slot, index) => drawSlot(sheet.ctx, buffer, slot, photos[index], index, options, resolution));
+  releaseCanvas(buffer.canvas);
+  const print = createCanvas(PRINT_W * resolution, STRIP_H * resolution);
+  print.ctx.imageSmoothingQuality = 'high';
+  print.ctx.drawImage(sheet.canvas, 0, 0, print.canvas.width, print.canvas.height);
+  releaseCanvas(sheet.canvas);
+  const printSheetDataUrl = encodeJpeg(print.canvas, quality, printBudget);
+  releaseCanvas(print.canvas);
+  return { stripDataUrl, printSheetDataUrl };
 }

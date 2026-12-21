@@ -119,7 +119,7 @@ export function useCameraStream({
           // If exact saved deviceId is unplugged, gracefully fall back to any available camera
           stream = await navigator.mediaDevices.getUserMedia({
             audio: false,
-            video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+            video: { width: { ideal: 1920 }, height: { ideal: 1080 } },
           });
         }
 
@@ -179,45 +179,28 @@ export function useCameraStream({
 
   const captureFrame = useCallback((mirror: boolean): string | null => {
     const video = videoRef.current;
-    if (!video || video.readyState < 2 || video.videoWidth === 0) {
+    if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
       return null;
     }
 
-    const outW = 1024;
-    const outH = 624; // Exact 512:312 slot aspect ratio at 2x resolution
+    // Keep the camera's framing and source pixels for the individual template crops.
+    const captureScale = Math.min(1, 2560 / Math.max(video.videoWidth, video.videoHeight));
     const canvas = document.createElement('canvas');
-    canvas.width = outW;
-    canvas.height = outH;
+    canvas.width = Math.max(1, Math.round(video.videoWidth * captureScale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * captureScale));
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    const targetRatio = outW / outH;
-    const vw = video.videoWidth;
-    const vh = video.videoHeight;
-    const videoRatio = vw / vh;
-
-    let sx = 0;
-    let sy = 0;
-    let sw = vw;
-    let sh = vh;
-
-    if (videoRatio > targetRatio) {
-      sw = vh * targetRatio;
-      sx = (vw - sw) / 2;
-    } else {
-      sh = vw / targetRatio;
-      sy = (vh - sh) / 2;
-    }
-
-    ctx.save();
+    ctx.imageSmoothingQuality = 'high';
     if (mirror) {
-      ctx.translate(outW, 0);
+      ctx.translate(canvas.width, 0);
       ctx.scale(-1, 1);
     }
-    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
-    ctx.restore();
-
-    return canvas.toDataURL('image/jpeg', 0.94);
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const src = canvas.toDataURL('image/jpeg', 0.98);
+    canvas.width = 0;
+    canvas.height = 0;
+    return src;
   }, []);
 
   return {

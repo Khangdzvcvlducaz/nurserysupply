@@ -1,24 +1,20 @@
+import type { BoothSettings, FilterId, FrameId } from '../types/booth';
 import {
-  BoothSettings,
-  FilterId,
-  FRAME_THEMES,
-  FrameId,
-} from '../types/booth';
+  CUSTOM_SLOTS,
+  FRAME_TEMPLATES,
+  SHEET_HEIGHT,
+  SHEET_WIDTH,
+  SINGLE_STRIP_WIDTH,
+  type PhotoSlot,
+} from './frameTemplates';
 
-// Exact 2x6" vertical strip (two side-by-side = 1200 x 1765 px => 10.2 x 15 cm print sheet)
-export const STRIP_W = 600;
-export const STRIP_H = 1765;
-export const PRINT_W = 1200;
-export const PRINT_H = 1765;
+const STRIP_W = 600;
+const STRIP_H = 1765;
+const PRINT_W = 1200;
 
-const SLOT_X = 46;
-const SLOT_W = 508;
-const SLOT_H = 304;
-const SLOT_GAP = 20;
-const SLOT_START_Y = 268;
-const SLOT_RADIUS = 4;
+type BuiltInFrameId = Exclude<FrameId, 'custom'>;
 
-export interface ComposeStripOptions {
+interface ComposeStripOptions {
   photos: (string | null)[];
   filterId: FilterId;
   frameId: FrameId;
@@ -32,165 +28,43 @@ export interface ComposedOutput {
   printSheetDataUrl: string;
 }
 
-interface PaperSliceSpec {
-  src?: string;
-  fallbackBg: string;
-  titleColor: string;
-  subtitleColor: string;
-  taglineColor: string;
-  dateColor: string;
-  ruleColor: string;
-  slotRimColor: string;
-  placeholderBg: string;
-  placeholderInk: string;
-  cropX?: number;
-  cropW?: number;
-  topY?: number;
-  topH?: number;
-  midY?: number;
-  midH?: number;
-  botY?: number;
-  botH?: number;
-  topRenderH?: number;
-  botRenderH?: number;
+interface PreparedSlot extends PhotoSlot {
+  mask: HTMLCanvasElement;
 }
 
-const PAPER_SLICES: Record<Exclude<FrameId, 'custom'>, PaperSliceSpec> = {
-  'bordeaux-santa': {
-    src: '/src/assets/images/frame_bordeaux_velvet_1796838459128.jpg',
-    fallbackBg: '#5A1120',
-    titleColor: '#F5E7CE',
-    subtitleColor: '#D9B675',
-    taglineColor: '#F2DFBC',
-    dateColor: 'rgba(232, 206, 162, 0.72)',
-    ruleColor: 'rgba(217, 182, 117, 0.45)',
-    slotRimColor: 'rgba(238, 214, 174, 0.28)',
-    placeholderBg: 'rgba(30, 5, 10, 0.42)',
-    placeholderInk: 'rgba(242, 223, 188, 0.55)',
-    cropX: 0.068,
-    cropW: 0.864,
-    topY: 0.154,
-    topH: 0.128,
-    midY: 0.34,
-    midH: 0.32,
-    botY: 0.722,
-    botH: 0.126,
-    topRenderH: 108,
-    botRenderH: 108,
-  },
-  'parchment-sketch': {
-    src: '/src/assets/images/frame_cream_letterpress_1796838458787.jpg',
-    fallbackBg: '#F4ECE0',
-    titleColor: '#761423',
-    subtitleColor: '#8B5A4E',
-    taglineColor: '#7C1727',
-    dateColor: 'rgba(118, 20, 35, 0.62)',
-    ruleColor: 'rgba(138, 32, 48, 0.28)',
-    slotRimColor: 'rgba(92, 24, 34, 0.18)',
-    placeholderBg: 'rgba(118, 20, 35, 0.06)',
-    placeholderInk: 'rgba(118, 20, 35, 0.4)',
-    cropX: 0.072,
-    cropW: 0.856,
-    topY: 0.065,
-    topH: 0.145,
-    midY: 0.28,
-    midH: 0.42,
-    botY: 0.79,
-    botH: 0.145,
-    topRenderH: 112,
-    botRenderH: 112,
-  },
-  'frosted-cabin': {
-    src: '/src/assets/images/frame_frosted_linen_1796838459578.jpg',
-    fallbackBg: '#E6E2E3',
-    titleColor: '#6E1322',
-    subtitleColor: '#6F5056',
-    taglineColor: '#7A192A',
-    dateColor: 'rgba(110, 19, 34, 0.6)',
-    ruleColor: 'rgba(110, 19, 34, 0.25)',
-    slotRimColor: 'rgba(84, 24, 35, 0.18)',
-    placeholderBg: 'rgba(110, 19, 34, 0.06)',
-    placeholderInk: 'rgba(110, 19, 34, 0.42)',
-    cropX: 0.055,
-    cropW: 0.89,
-    topY: 0.095,
-    topH: 0.115,
-    midY: 0.28,
-    midH: 0.44,
-    botY: 0.79,
-    botH: 0.115,
-    topRenderH: 98,
-    botRenderH: 98,
-  },
-  'winter-blue': {
-    src: '/src/assets/images/frame_midnight_snow_1796838461070.jpg',
-    fallbackBg: '#4E7996',
-    titleColor: '#FAF6EE',
-    subtitleColor: '#F0DAA1',
-    taglineColor: '#3C6480',
-    dateColor: 'rgba(60, 100, 128, 0.75)',
-    ruleColor: 'rgba(240, 218, 161, 0.42)',
-    slotRimColor: 'rgba(255, 255, 255, 0.26)',
-    placeholderBg: 'rgba(255, 255, 255, 0.14)',
-    placeholderInk: 'rgba(255, 255, 255, 0.65)',
-    cropX: 0.065,
-    cropW: 0.87,
-    topY: 0.115,
-    topH: 0.13,
-    midY: 0.29,
-    midH: 0.39,
-    botY: 0.755,
-    botH: 0.115,
-    topRenderH: 114,
-    botRenderH: 122,
-  },
-  'classic-wine': {
-    fallbackBg: '#430915',
-    titleColor: '#F6E8D2',
-    subtitleColor: '#DFBF86',
-    taglineColor: '#F2DCB5',
-    dateColor: 'rgba(236, 212, 172, 0.7)',
-    ruleColor: 'rgba(223, 191, 134, 0.48)',
-    slotRimColor: 'rgba(246, 232, 210, 0.3)',
-    placeholderBg: 'rgba(24, 4, 9, 0.55)',
-    placeholderInk: 'rgba(240, 215, 167, 0.55)',
-  },
-  'archival-cream': {
-    fallbackBg: '#F9F6F0',
-    titleColor: '#3A0A13',
-    subtitleColor: '#7A434C',
-    taglineColor: '#5C1020',
-    dateColor: 'rgba(58, 10, 19, 0.55)',
-    ruleColor: 'rgba(58, 10, 19, 0.24)',
-    slotRimColor: 'rgba(58, 10, 19, 0.16)',
-    placeholderBg: '#EFECE6',
-    placeholderInk: 'rgba(58, 10, 19, 0.36)',
-  },
-};
+const imageCache = new Map<string, Promise<HTMLImageElement>>();
+const maskCache = new Map<string, Promise<PreparedSlot[]>>();
+let placeholderReference: Promise<HTMLCanvasElement> | undefined;
 
-const imageCache = new Map<string, HTMLImageElement>();
-
-function clampByte(v: number): number {
-  return v < 0 ? 0 : v > 255 ? 255 : v;
+function createCanvas(width: number, height: number, readPixels = false) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: readPixels });
+  if (!ctx) throw new Error('Không mở được bộ ghép ảnh.');
+  return { canvas, ctx };
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   const cached = imageCache.get(src);
-  if (cached && cached.complete && cached.naturalWidth > 0) {
-    return Promise.resolve(cached);
-  }
-  return new Promise((resolve, reject) => {
+  if (cached) return cached;
+
+  const pending = new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      if (!src.startsWith('data:')) {
-        imageCache.set(src, img);
-      }
-      resolve(img);
-    };
-    img.onerror = () => reject(new Error(`Failed to load image: ${src.slice(0, 64)}`));
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Không tải được ảnh.'));
     img.src = src;
   });
+  if (!src.startsWith('data:') && !src.startsWith('blob:')) {
+    imageCache.set(src, pending);
+    void pending.catch(() => imageCache.delete(src));
+  }
+  return pending;
+}
+
+function clampByte(v: number): number {
+  return v < 0 ? 0 : v > 255 ? 255 : v;
 }
 
 function applyVintageGrade(
@@ -301,358 +175,192 @@ function roundedRectPath(
   ctx.closePath();
 }
 
-async function drawArtisanPaperBase(
-  ctx: CanvasRenderingContext2D,
-  frameId: Exclude<FrameId, 'custom'>,
-  spec: PaperSliceSpec
-): Promise<void> {
-  ctx.fillStyle = spec.fallbackBg;
-  ctx.fillRect(0, 0, STRIP_W, STRIP_H);
-
-  if (
-    spec.src &&
-    spec.cropX !== undefined &&
-    spec.cropW !== undefined &&
-    spec.topY !== undefined &&
-    spec.topH !== undefined &&
-    spec.midY !== undefined &&
-    spec.midH !== undefined &&
-    spec.botY !== undefined &&
-    spec.botH !== undefined &&
-    spec.topRenderH !== undefined &&
-    spec.botRenderH !== undefined
-  ) {
-    try {
-      const img = await loadImage(spec.src);
-      const iw = img.naturalWidth;
-      const ih = img.naturalHeight;
-
-      const sx = iw * spec.cropX;
-      const sw = iw * spec.cropW;
-
-      const midSy = ih * spec.midY;
-      const midSh = ih * spec.midH;
-      const tileH = Math.round((midSh / sw) * STRIP_W);
-      for (let y = 0; y < STRIP_H; y += Math.max(120, tileH - 8)) {
-        ctx.drawImage(img, sx, midSy, sw, midSh, 0, y, STRIP_W, tileH);
-      }
-
-      ctx.drawImage(img, sx, ih * spec.topY, sw, ih * spec.topH, 0, 0, STRIP_W, spec.topRenderH);
-      ctx.drawImage(
-        img,
-        sx,
-        ih * spec.botY,
-        sw,
-        ih * spec.botH,
-        0,
-        STRIP_H - spec.botRenderH,
-        STRIP_W,
-        spec.botRenderH
-      );
-    } catch {
-      // Fallback fill already applied
-    }
-  } else if (frameId === 'classic-wine') {
-    // Rich cabernet poster gradient + double antique-brass border
-    const grad = ctx.createLinearGradient(0, 0, 0, STRIP_H);
-    grad.addColorStop(0, '#520B19');
-    grad.addColorStop(0.5, '#3E0812');
-    grad.addColorStop(1, '#2D050D');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, STRIP_W, STRIP_H);
-
-    ctx.save();
-    ctx.strokeStyle = 'rgba(223, 191, 134, 0.42)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(22, 22, STRIP_W - 44, STRIP_H - 44);
-    ctx.lineWidth = 1;
-    ctx.strokeRect(30, 30, STRIP_W - 60, STRIP_H - 60);
-    ctx.restore();
-    return;
-  } else if (frameId === 'archival-cream') {
-    // Monbooth "Doodle & Ink" inspired clean cream badge layout
-    ctx.save();
-    // Pill badge around header title
-    roundedRectPath(ctx, 118, 92, 364, 72, 36);
-    ctx.strokeStyle = '#3A0A13';
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    // Small crisp minimalist stars near margins
-    const drawTinyPlus = (x: number, y: number, s: number) => {
-      ctx.beginPath();
-      ctx.moveTo(x - s, y);
-      ctx.lineTo(x + s, y);
-      ctx.moveTo(x, y - s);
-      ctx.lineTo(x, y + s);
-      ctx.stroke();
-    };
-    ctx.lineWidth = 2;
-    drawTinyPlus(72, 92, 8);
-    drawTinyPlus(528, 152, 8);
-    drawTinyPlus(32, 888, 6);
-    drawTinyPlus(568, 1212, 6);
-    ctx.restore();
-    return;
+function getPlaceholderReference(): Promise<HTMLCanvasElement> {
+  if (!placeholderReference) {
+    const template = FRAME_TEMPLATES['winter-blue'];
+    placeholderReference = loadImage(template.src).then((image) => {
+      const [first, second] = template.left;
+      const { canvas, ctx } = createCanvas(first.width, first.height);
+      // The upper half of the second window and lower half of the first are free of stickers.
+      const split = Math.floor(first.height / 2);
+      ctx.drawImage(image, second.x, second.y, second.width, split, 0, 0, first.width, split);
+      ctx.drawImage(image, first.x, first.y + split, first.width, first.height - split,
+        0, split, first.width, first.height - split);
+      return canvas;
+    });
+    void placeholderReference.catch(() => { placeholderReference = undefined; });
   }
-
-  ctx.save();
-  ctx.strokeStyle = spec.ruleColor;
-  ctx.lineWidth = 1.25;
-  ctx.strokeRect(20, 20, STRIP_W - 40, STRIP_H - 40);
-  ctx.restore();
+  return placeholderReference;
 }
 
-function drawEditorialHeaderAndFooter(
-  ctx: CanvasRenderingContext2D,
-  frameId: Exclude<FrameId, 'custom'>,
-  spec: PaperSliceSpec,
-  settings: BoothSettings
-): void {
-  const theme = FRAME_THEMES.find((f) => f.id === frameId);
-  const tagline = settings.useFrameDefaultTagline
-    ? theme?.defaultTagline || settings.footerTagline
-    : settings.footerTagline;
-
-  const cleanTitle = settings.eventTitle.trim() || 'ĐÔNG KHÔNG EM?';
-  const cleanSubtitle = settings.eventSubtitle.trim();
-  const dateStamp = settings.showDateStamp
-    ? `ĐÔNG KHÔNG EM? · ${new Date().toLocaleDateString('vi-VN')}`
-    : '';
-
-  ctx.save();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
-  if (frameId === 'archival-cream') {
-    ctx.fillStyle = spec.titleColor;
-    ctx.font = 'italic 700 32px "Playfair Display", Georgia, serif';
-    ctx.fillText(cleanTitle, STRIP_W / 2, 128, 320);
-
-    if (cleanSubtitle) {
-      ctx.fillStyle = spec.subtitleColor;
-      ctx.font = '600 13px "JetBrains Mono", monospace';
-      ctx.fillText(cleanSubtitle.toUpperCase(), STRIP_W / 2, 204, STRIP_W - 96);
-    }
-
-    ctx.fillStyle = spec.taglineColor;
-    ctx.font = 'italic 600 24px "Playfair Display", Georgia, serif';
-    ctx.fillText(tagline, STRIP_W / 2, STRIP_H - 118, STRIP_W - 96);
-
-    if (dateStamp) {
-      ctx.fillStyle = spec.dateColor;
-      ctx.font = '500 12px "JetBrains Mono", monospace';
-      ctx.fillText(dateStamp, STRIP_W / 2, STRIP_H - 72);
-    }
-    ctx.restore();
-    return;
-  }
-
-  const titleY = frameId === 'classic-wine' ? 132 : 166;
-  const subY = frameId === 'classic-wine' ? 186 : 214;
-
-  ctx.fillStyle = spec.titleColor;
-  ctx.font = '700 40px "Playfair Display", Georgia, serif';
-  ctx.fillText(cleanTitle, STRIP_W / 2, titleY, STRIP_W - 92);
-
-  if (cleanSubtitle) {
-    ctx.fillStyle = spec.subtitleColor;
-    ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
-    const spaced = cleanSubtitle.toUpperCase().split('').join(' ');
-    ctx.fillText(spaced, STRIP_W / 2, subY, STRIP_W - 96);
-  }
-
-  ctx.strokeStyle = spec.ruleColor;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(140, 240);
-  ctx.lineTo(STRIP_W - 140, 240);
-  ctx.stroke();
-
-  const isSnowHill = frameId === 'winter-blue';
-  const taglineY = isSnowHill
-    ? STRIP_H - 64
-    : frameId === 'classic-wine'
-      ? STRIP_H - 120
-      : STRIP_H - 156;
-  const dateY = isSnowHill
-    ? STRIP_H - 30
-    : frameId === 'classic-wine'
-      ? STRIP_H - 76
-      : STRIP_H - 122;
-
-  ctx.fillStyle = spec.taglineColor;
-  ctx.font = 'italic 600 24px "Playfair Display", Georgia, serif';
-  ctx.fillText(tagline, STRIP_W / 2, taglineY, STRIP_W - 96);
-
-  if (dateStamp) {
-    ctx.fillStyle = spec.dateColor;
-    ctx.font = '500 12px "JetBrains Mono", monospace';
-    ctx.fillText(dateStamp, STRIP_W / 2, dateY);
-  }
-
-  ctx.restore();
+function colorDistance(first: Uint8ClampedArray, firstIndex: number, second: Uint8ClampedArray, secondIndex: number) {
+  return Math.max(
+    Math.abs(first[firstIndex] - second[secondIndex]),
+    Math.abs(first[firstIndex + 1] - second[secondIndex + 1]),
+    Math.abs(first[firstIndex + 2] - second[secondIndex + 2]),
+  );
 }
 
-export async function composePhotoStrip(
-  options: ComposeStripOptions
-): Promise<ComposedOutput> {
-  const {
-    photos,
-    filterId,
-    frameId,
-    grainEnabled,
-    settings,
-    showEmptyPlaceholders = false,
-  } = options;
+function createSlotMask(image: HTMLImageElement, reference: HTMLCanvasElement, slot: PhotoSlot): PreparedSlot {
+  const { x, y, width, height, radius } = slot;
+  const { canvas: mask, ctx } = createCanvas(width, height, true);
+  ctx.drawImage(image, x, y, width, height, 0, 0, width, height);
+  const original = ctx.getImageData(0, 0, width, height).data;
+  ctx.clearRect(0, 0, width, height);
+  ctx.drawImage(reference, 0, 0, width, height);
+  const expected = ctx.getImageData(0, 0, width, height).data;
+  const pixels = ctx.createImageData(width, height);
 
-  if (typeof document !== 'undefined' && document.fonts?.ready) {
-    try {
-      await Promise.race([
-        document.fonts.ready,
-        new Promise((r) => setTimeout(r, 300)),
-      ]);
-    } catch {
-      // Ignore font readiness errors
-    }
-  }
+  // Match the repeated Canva placeholder, leaving the decorations in front of each photo.
+  for (let row = 0; row < height; row++) {
+    for (let col = 0; col < width; col++) {
+      const cornerX = Math.max(radius - col - 0.5, col + 0.5 - (width - radius), 0);
+      const cornerY = Math.max(radius - row - 0.5, row + 0.5 - (height - radius), 0);
+      if (cornerX * cornerX + cornerY * cornerY > radius * radius) continue;
 
-  const stripCanvas = document.createElement('canvas');
-  stripCanvas.width = STRIP_W;
-  stripCanvas.height = STRIP_H;
-  const ctx = stripCanvas.getContext('2d');
-  if (!ctx) {
-    throw new Error('Canvas 2D context unavailable.');
-  }
-
-  const activeSpec =
-    frameId === 'custom' ? PAPER_SLICES['bordeaux-santa'] : PAPER_SLICES[frameId];
-
-  if (frameId === 'custom') {
-    ctx.fillStyle = '#24070D';
-    ctx.fillRect(0, 0, STRIP_W, STRIP_H);
-  } else {
-    await drawArtisanPaperBase(ctx, frameId, activeSpec);
-  }
-
-  const slotCanvas = document.createElement('canvas');
-  slotCanvas.width = SLOT_W;
-  slotCanvas.height = SLOT_H;
-  const slotCtx = slotCanvas.getContext('2d');
-
-  for (let i = 0; i < 4; i++) {
-    const slotY = SLOT_START_Y + i * (SLOT_H + SLOT_GAP);
-    const photoSrc = photos[i];
-
-    ctx.save();
-    roundedRectPath(ctx, SLOT_X, slotY, SLOT_W, SLOT_H, SLOT_RADIUS);
-
-    if (photoSrc && slotCtx) {
-      try {
-        const img = await loadImage(photoSrc);
-        const targetRatio = SLOT_W / SLOT_H;
-        const imgRatio = img.width / img.height;
-        let sx = 0;
-        let sy = 0;
-        let sw = img.width;
-        let sh = img.height;
-
-        if (imgRatio > targetRatio) {
-          sw = img.height * targetRatio;
-          sx = (img.width - sw) / 2;
-        } else {
-          sh = img.width / targetRatio;
-          sy = (img.height - sh) / 2;
+      const index = (row * width + col) * 4;
+      let difference = colorDistance(original, index, expected, index);
+      if (difference > 12) {
+        // Resizing the same placeholder between templates can shift cloud and hill edges.
+        for (let offsetY = Math.max(0, row - 2); offsetY <= Math.min(height - 1, row + 2) && difference > 12; offsetY++) {
+          for (let offsetX = Math.max(0, col - 2); offsetX <= Math.min(width - 1, col + 2) && difference > 12; offsetX++) {
+            difference = Math.min(difference, colorDistance(original, index, expected, (offsetY * width + offsetX) * 4));
+          }
         }
-
-        slotCtx.clearRect(0, 0, SLOT_W, SLOT_H);
-        slotCtx.drawImage(img, sx, sy, sw, sh, 0, 0, SLOT_W, SLOT_H);
-        applyVintageGrade(slotCtx, SLOT_W, SLOT_H, filterId, grainEnabled);
-
-        ctx.clip();
-        ctx.drawImage(slotCanvas, SLOT_X, slotY);
-      } catch {
-        ctx.fillStyle = activeSpec.placeholderBg;
-        ctx.fill();
       }
-    } else if (showEmptyPlaceholders) {
-      // Clean Monbooth-style "+ 01" placeholder slot in live preview
-      ctx.fillStyle = activeSpec.placeholderBg;
-      ctx.fill();
-      ctx.strokeStyle = activeSpec.slotRimColor;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      pixels.data[index + 3] = difference <= 12 ? 255 : Math.round(255 * Math.max(0, (25 - difference) / 13));
+    }
+  }
+  ctx.putImageData(pixels, 0, 0);
+  return { ...slot, mask };
+}
 
-      ctx.fillStyle = activeSpec.placeholderInk;
-      ctx.strokeStyle = activeSpec.placeholderInk;
-      const cx = SLOT_X + SLOT_W / 2;
-      const cy = slotY + SLOT_H / 2 - 12;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(cx - 14, cy);
-      ctx.lineTo(cx + 14, cy);
-      ctx.moveTo(cx, cy - 14);
-      ctx.lineTo(cx, cy + 14);
-      ctx.stroke();
+function getPreparedSlots(frameId: BuiltInFrameId, side: 'left' | 'right', artwork: HTMLImageElement) {
+  const key = `${frameId}/${side}`;
+  const cached = maskCache.get(key);
+  if (cached) return cached;
 
+  const pending = getPlaceholderReference().then((reference) =>
+    FRAME_TEMPLATES[frameId][side].map((slot) => createSlotMask(artwork, reference, slot))
+  );
+  maskCache.set(key, pending);
+  void pending.catch(() => maskCache.delete(key));
+  return pending;
+}
+
+function drawCover(ctx: CanvasRenderingContext2D, photo: HTMLImageElement, width: number, height: number) {
+  const scale = Math.max(width / photo.naturalWidth, height / photo.naturalHeight);
+  const drawWidth = photo.naturalWidth * scale;
+  const drawHeight = photo.naturalHeight * scale;
+  ctx.drawImage(photo, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+}
+
+function drawSlot(
+  target: CanvasRenderingContext2D,
+  buffer: ReturnType<typeof createCanvas>,
+  slot: PhotoSlot & { mask?: HTMLCanvasElement },
+  photo: HTMLImageElement | null | undefined,
+  index: number,
+  options: ComposeStripOptions,
+) {
+  const { x, y, width, height, radius, mask } = slot;
+  const { canvas, ctx } = buffer;
+  // Resizing the shared buffer also resets its drawing state between slots.
+  canvas.width = width;
+  canvas.height = height;
+
+  if (photo) {
+    drawCover(ctx, photo, width, height);
+    applyVintageGrade(ctx, width, height, options.filterId, options.grainEnabled);
+  } else {
+    ctx.fillStyle = '#29191d';
+    ctx.fillRect(0, 0, width, height);
+    if (options.showEmptyPlaceholders) {
+      ctx.fillStyle = '#f6e9d7';
+      ctx.font = '600 22px monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '600 18px "JetBrains Mono", monospace';
-      ctx.fillText(`0${i + 1}`, cx, cy + 34);
-    } else {
-      ctx.fillStyle = '#2B0C14';
-      ctx.fill();
-    }
-
-    ctx.restore();
-
-    if (photoSrc) {
-      ctx.save();
-      roundedRectPath(ctx, SLOT_X, slotY, SLOT_W, SLOT_H, SLOT_RADIUS);
-      ctx.strokeStyle = activeSpec.slotRimColor;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.restore();
+      ctx.fillText(`+ ${index + 1}`, width / 2, height / 2);
     }
   }
 
-  if (frameId === 'custom' && settings.customFrameDataUrl) {
-    try {
-      const overlayImg = await loadImage(settings.customFrameDataUrl);
-      ctx.drawImage(overlayImg, 0, 0, STRIP_W, STRIP_H);
-    } catch {
-      drawEditorialHeaderAndFooter(ctx, 'bordeaux-santa', activeSpec, settings);
+  if (mask) {
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(mask, 0, 0);
+    target.drawImage(canvas, x, y);
+  } else {
+    target.save();
+    roundedRectPath(target, x, y, width, height, radius);
+    target.clip();
+    target.drawImage(canvas, x, y);
+    target.restore();
+  }
+}
+
+export function getPreviewPhotoSlots(frameId: FrameId) {
+  const slots = frameId === 'custom' ? CUSTOM_SLOTS : FRAME_TEMPLATES[frameId].left;
+  const sourceHeight = frameId === 'custom' ? STRIP_H : SHEET_HEIGHT;
+  return slots.map(({ x, y, width, height }) => ({
+    left: `${100 * x / SINGLE_STRIP_WIDTH}%`,
+    top: `${100 * y / sourceHeight}%`,
+    width: `${100 * width / SINGLE_STRIP_WIDTH}%`,
+    height: `${100 * height / sourceHeight}%`,
+  }));
+}
+
+export async function composeStripPreview(options: ComposeStripOptions): Promise<string> {
+  return (await renderFrames(options, false)).stripDataUrl;
+}
+
+export async function composePhotoStrip(options: ComposeStripOptions): Promise<ComposedOutput> {
+  return renderFrames(options, true);
+}
+
+async function renderFrames(options: ComposeStripOptions, includePrint: boolean): Promise<ComposedOutput> {
+  const photos = await Promise.all(options.photos.slice(0, 4).map((src) =>
+    src ? loadImage(src).catch(() => null) : null
+  ));
+  const buffer = createCanvas(1, 1, true);
+  const strip = createCanvas(STRIP_W, STRIP_H);
+
+  if (options.frameId === 'custom' && options.settings.customFrameDataUrl) {
+    const overlay = await loadImage(options.settings.customFrameDataUrl).catch(() => null);
+    if (overlay) {
+      strip.ctx.fillStyle = '#24070d';
+      strip.ctx.fillRect(0, 0, STRIP_W, STRIP_H);
+      CUSTOM_SLOTS.forEach((slot, index) => drawSlot(strip.ctx, buffer, slot, photos[index], index, options));
+      strip.ctx.drawImage(overlay, 0, 0, STRIP_W, STRIP_H);
+      const stripDataUrl = strip.canvas.toDataURL('image/jpeg', 0.92);
+      if (!includePrint) return { stripDataUrl, printSheetDataUrl: '' };
+
+      const print = createCanvas(PRINT_W, STRIP_H);
+      print.ctx.drawImage(strip.canvas, 0, 0);
+      print.ctx.drawImage(strip.canvas, STRIP_W, 0);
+      print.ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      print.ctx.lineWidth = 1.5;
+      print.ctx.setLineDash([8, 10]);
+      print.ctx.beginPath();
+      print.ctx.moveTo(STRIP_W, 0);
+      print.ctx.lineTo(STRIP_W, STRIP_H);
+      print.ctx.stroke();
+      return { stripDataUrl, printSheetDataUrl: print.canvas.toDataURL('image/jpeg', 0.92) };
     }
-  } else if (frameId !== 'custom') {
-    drawEditorialHeaderAndFooter(ctx, frameId, activeSpec, settings);
   }
 
-  const stripDataUrl = stripCanvas.toDataURL('image/jpeg', 0.92);
+  const frameId = options.frameId === 'custom' ? 'bordeaux-santa' : options.frameId;
+  const artwork = await loadImage(FRAME_TEMPLATES[frameId].src);
+  const sourceWidth = includePrint ? SHEET_WIDTH : SINGLE_STRIP_WIDTH;
+  const sheet = createCanvas(sourceWidth, SHEET_HEIGHT);
+  sheet.ctx.drawImage(artwork, 0, 0);
+  const leftSlots = await getPreparedSlots(frameId, 'left', artwork);
+  leftSlots.forEach((slot, index) => drawSlot(sheet.ctx, buffer, slot, photos[index], index, options));
+  strip.ctx.drawImage(sheet.canvas, 0, 0, SINGLE_STRIP_WIDTH, SHEET_HEIGHT, 0, 0, STRIP_W, STRIP_H);
+  const stripDataUrl = strip.canvas.toDataURL('image/jpeg', 0.92);
+  if (!includePrint) return { stripDataUrl, printSheetDataUrl: '' };
 
-  const printCanvas = document.createElement('canvas');
-  printCanvas.width = PRINT_W;
-  printCanvas.height = PRINT_H;
-  const pCtx = printCanvas.getContext('2d');
-  if (!pCtx) {
-    return { stripDataUrl, printSheetDataUrl: stripDataUrl };
-  }
-
-  pCtx.fillStyle = '#FFFFFF';
-  pCtx.fillRect(0, 0, PRINT_W, PRINT_H);
-  pCtx.drawImage(stripCanvas, 0, 0, STRIP_W, STRIP_H);
-  pCtx.drawImage(stripCanvas, STRIP_W, 0, STRIP_W, STRIP_H);
-
-  pCtx.save();
-  pCtx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-  pCtx.lineWidth = 1.5;
-  pCtx.setLineDash([8, 10]);
-  pCtx.beginPath();
-  pCtx.moveTo(STRIP_W, 0);
-  pCtx.lineTo(STRIP_W, PRINT_H);
-  pCtx.stroke();
-  pCtx.restore();
-
-  const printSheetDataUrl = printCanvas.toDataURL('image/jpeg', 0.92);
-
-  return { stripDataUrl, printSheetDataUrl };
+  const rightSlots = await getPreparedSlots(frameId, 'right', artwork);
+  rightSlots.forEach((slot, index) => drawSlot(sheet.ctx, buffer, slot, photos[index], index, options));
+  const print = createCanvas(PRINT_W, STRIP_H);
+  print.ctx.drawImage(sheet.canvas, 0, 0, PRINT_W, STRIP_H);
+  return { stripDataUrl, printSheetDataUrl: print.canvas.toDataURL('image/jpeg', 0.92) };
 }

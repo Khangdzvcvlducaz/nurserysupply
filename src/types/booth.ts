@@ -32,11 +32,9 @@ export interface FrameThemeSpec {
   legacyName: string;
   subtitle: string;
   defaultTagline: string;
-  paperImage?: string;
   previewBg: string;
   previewAccent: string;
   previewText: string;
-  isNew?: boolean;
 }
 
 export interface BoothSettings {
@@ -121,68 +119,62 @@ export const VINTAGE_FILTERS: VintageFilterSpec[] = [
 export const FRAME_THEMES: FrameThemeSpec[] = [
   {
     id: 'bordeaux-santa',
-    name: 'Nhung đỏ',
+    name: 'Ông già Noel',
     legacyName: 'Bordeaux Foil',
-    subtitle: 'Nhung đỏ rượu vang, viền vàng',
-    defaultTagline: 'Lạnh mấy cũng lên hình.',
-    paperImage: '/src/assets/images/frame_bordeaux_velvet_1796838459128.jpg',
-    previewBg: '#5C1120',
+    subtitle: 'Nền đỏ, hộp quà và chú tuần lộc',
+    defaultTagline: 'Ho ho ho!',
+    previewBg: '#A40A0A',
     previewAccent: '#D8B67A',
     previewText: '#F5ECE0',
-    isNew: true,
   },
   {
     id: 'parchment-sketch',
-    name: 'Kem Giáng sinh',
+    name: 'Đông lạnh, ấm lòng',
     legacyName: 'Ivory Holly',
-    subtitle: 'Giấy kem, nhánh ô rô đỏ',
-    defaultTagline: 'Mặt lạnh, lòng ấm.',
-    paperImage: '/src/assets/images/frame_cream_letterpress_1796838458787.jpg',
+    subtitle: 'Nền kem và ngôi làng mùa đông',
+    defaultTagline: 'Đông lạnh nhưng ấm lòng!',
     previewBg: '#F4ECE0',
     previewAccent: '#8C1D2E',
     previewText: '#721424',
-    isNew: true,
-  },
-  {
-    id: 'frosted-cabin',
-    name: 'Vải phủ sương',
-    legacyName: 'Frosted Linen',
-    subtitle: 'Sương bạc, họa tiết cành tuyết tùng',
-    defaultTagline: 'Một ngụm cà phê, bốn kiểu.',
-    paperImage: '/src/assets/images/frame_frosted_linen_1796838459578.jpg',
-    previewBg: '#E7E2E4',
-    previewAccent: '#7C1A2B',
-    previewText: '#651523',
   },
   {
     id: 'winter-blue',
-    name: 'Đêm tuyết',
+    name: 'Người tuyết',
     legacyName: 'Winter Night',
-    subtitle: 'Nền xanh đêm, tuyết và sao vàng',
-    defaultTagline: 'Đêm đông, ảnh vẫn sáng.',
-    paperImage: '/src/assets/images/frame_midnight_snow_1796838461070.jpg',
-    previewBg: '#537D9B',
+    subtitle: 'Nền xanh, đèn dây và người tuyết',
+    defaultTagline: 'Một hôm tuyết rơi.',
+    previewBg: '#64A9CD',
     previewAccent: '#F2DC9B',
     previewText: '#F9F6F0',
   },
   {
+    id: 'frosted-cabin',
+    name: 'Cà phê mùa đông',
+    legacyName: 'Frosted Linen',
+    subtitle: 'Cacao nóng, bánh gừng và căn nhà tuyết',
+    defaultTagline: 'Có cà phê, có nhạc, có ảnh.',
+    previewBg: '#D7D7D7',
+    previewAccent: '#7C1A2B',
+    previewText: '#651523',
+  },
+  {
     id: 'classic-wine',
-    name: 'Nhung điện ảnh',
+    name: 'Nơ đỏ',
     legacyName: 'Velvet Poster',
-    subtitle: 'Đỏ sẫm, chữ nét mảnh',
-    defaultTagline: 'Lên hình như áp phích phim.',
-    previewBg: '#460B16',
+    subtitle: 'Nền hồng kem, nơ và trái tim',
+    defaultTagline: 'Điều tuyệt vời là bạn có mặt.',
+    previewBg: '#EFA3B2',
     previewAccent: '#F0D7A7',
     previewText: '#F8EFE3',
   },
   {
     id: 'archival-cream',
-    name: 'Nét mực nghịch ngợm',
+    name: 'Giáng sinh rực rỡ',
     legacyName: 'Doodle & Ink',
-    subtitle: 'Nền kem, nét vẽ tay',
-    defaultTagline: 'Nét nguệch ngoạc, ảnh xịn.',
-    previewBg: '#FAF6F0',
-    previewAccent: '#5C1020',
+    subtitle: 'Chữ nhiều màu, vòng lá và chuông vàng',
+    defaultTagline: 'Bạn thân, cà phê và kỷ niệm.',
+    previewBg: '#40806E',
+    previewAccent: '#B4414D',
     previewText: '#3A0A13',
   },
 ];

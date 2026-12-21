@@ -9,7 +9,7 @@ import {
   SAMPLE_BOOTH_IMAGES,
 } from '../types/booth';
 import { playCoinClink } from '../utils/sound';
-import { composePhotoStrip } from '../utils/stripComposer';
+import { composeStripPreview } from '../utils/stripComposer';
 
 interface WelcomeScreenProps {
   settings: BoothSettings;
@@ -42,14 +42,14 @@ export function WelcomeScreen({
     Promise.all(
       FRAME_THEMES.map(async (theme) => {
         try {
-          const out = await composePhotoStrip({
+          const url = await composeStripPreview({
             photos: SAMPLE_BOOTH_IMAGES,
             filterId: settings.defaultFilterId,
             frameId: theme.id,
             grainEnabled: settings.grainEnabled,
             settings,
           });
-          return [theme.id, out.stripDataUrl] as const;
+          return [theme.id, url] as const;
         } catch {
           return [theme.id, ''] as const;
         }
@@ -391,8 +391,8 @@ export function WelcomeScreen({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
-          {FRAME_THEMES.slice(0, 4).map((theme, idx) => {
+        <div className="grid grid-cols-2 gap-6 sm:grid-cols-3">
+          {FRAME_THEMES.map((theme, idx) => {
             const url = stripMap[theme.id];
             const tiltClass =
               idx % 2 === 0 ? '-rotate-[1.5deg]' : 'rotate-[1.5deg]';

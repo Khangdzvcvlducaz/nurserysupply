@@ -28,7 +28,7 @@ import {
 } from '../types/booth';
 import { shareOrDownloadImage, triggerFileDownload } from '../utils/shareActions';
 import { playCountdownTick, playShutterSound } from '../utils/sound';
-import { ComposedOutput, composePhotoStrip } from '../utils/stripComposer';
+import { ComposedOutput, composePhotoStrip, composeStripPreview, getPreviewPhotoSlots } from '../utils/stripComposer';
 
 type RightStep = 1 | 2 | 3 | 4;
 
@@ -168,14 +168,14 @@ export function BoothStudio({
     Promise.all(
       FRAME_THEMES.map(async (theme) => {
         try {
-          const out = await composePhotoStrip({
+          const url = await composeStripPreview({
             photos: SAMPLE_BOOTH_IMAGES,
             filterId: 'mulled-wine',
             frameId: theme.id,
             grainEnabled: false,
             settings,
           });
-          return [theme.id, out.stripDataUrl] as const;
+          return [theme.id, url] as const;
         } catch {
           return [theme.id, ''] as const;
         }
@@ -201,7 +201,7 @@ export function BoothStudio({
       setSharedRecord(null);
       setQrDataUrl('');
     }
-  }, [shots, filterId, frameId, grainEnabled, settings.eventTitle, settings.eventSubtitle, settings.footerTagline, settings.showDateStamp, initialSharedRecord]);
+  }, [shots, filterId, frameId, grainEnabled, settings.eventTitle, settings.eventSubtitle, settings.customFrameDataUrl, initialSharedRecord]);
 
   // Generate QR code image whenever sharedRecord updates
   useEffect(() => {
@@ -810,15 +810,15 @@ export function BoothStudio({
                         ? livePreview!.stripDataUrl
                         : livePreview!.printSheetDataUrl
                   }
-                  alt="Dải ảnh xem trước"
+                  alt={previewFormat === 'strip' ? 'Dải ảnh xem trước' : 'Bản in xem trước, hai dải ảnh'}
                   referrerPolicy="no-referrer"
                   className="max-h-[min(64dvh,640px)] w-auto rounded-[4px] shadow-[0_18px_40px_rgba(0,0,0,0.55)]"
                 />
 
                 {/* Clickable transparent slot overlays on Single Strip Preview */}
                 {previewFormat === 'strip' && !(filledCount === 0 && sharedRecord) && (
-                  <div className="absolute inset-x-[7.5%] top-[15.2%] bottom-[12%] grid grid-rows-4 gap-[1.2%]">
-                    {[0, 1, 2, 3].map((slotIdx) => (
+                  <div className="absolute inset-0">
+                    {getPreviewPhotoSlots(frameId).map((bounds, slotIdx) => (
                       <button
                         key={slotIdx}
                         type="button"
@@ -827,7 +827,8 @@ export function BoothStudio({
                           showToast(`Đã chọn ô ${slotIdx + 1}. Bấm Chụp 1 hoặc tải ảnh lên.`);
                         }}
                         aria-label={`Chọn ô ảnh ${slotIdx + 1}`}
-                        className={`rounded transition-all ${
+                        style={bounds}
+                        className={`absolute rounded transition-all ${
                           selectedSlot === slotIdx
                             ? 'ring-2 ring-[#F6E9D7]/80'
                             : 'hover:bg-white/10'
@@ -845,7 +846,9 @@ export function BoothStudio({
           </div>
 
           <p className="mt-3 text-center font-mono text-sm leading-relaxed text-[#C9A89B]">
-            Chạm vào một ô trên dải ảnh để chỉnh.
+            {previewFormat === 'strip'
+              ? 'Chạm vào một ô trên dải ảnh để chỉnh.'
+              : 'Bản in 4×6 · Hai dải, mỗi dải 4 tấm'}
           </p>
         </div>
 
@@ -1021,12 +1024,6 @@ export function BoothStudio({
                             : 'border-[#F6E9D7]/20 bg-[#2B0A0B]/70 hover:border-[#F6E9D7]/50'
                         }`}
                       >
-                        {theme.isNew && (
-                          <span className="absolute top-1.5 right-1.5 rounded bg-[#D42E4C] px-1.5 py-0.5 font-mono text-sm font-bold tracking-wider text-white uppercase">
-                            Mới
-                          </span>
-                        )}
-
                         <div className="my-1 flex h-24 items-center justify-center">
                           {thumbUrl ? (
                             <img
@@ -1126,12 +1123,12 @@ export function BoothStudio({
             {rightStep === 3 && (
               <div className="space-y-3.5">
                 <span className="block font-mono text-sm font-bold tracking-[0.12em] text-[#F6E9D7] uppercase">
-                  Chữ trên ảnh và máy ảnh
+                  Tên sự kiện và máy ảnh
                 </span>
 
                 <div className="space-y-1">
                   <label className="block font-mono text-sm text-[#C9A89B]">
-                    Tiêu đề trên ảnh
+                    Tên sự kiện
                   </label>
                   <input
                     type="text"
@@ -1157,54 +1154,9 @@ export function BoothStudio({
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onUpdateSettings({ showDateStamp: !settings.showDateStamp })
-                    }
-                    className={`min-h-12 rounded-xl border px-3 font-mono text-sm font-semibold ${
-                      settings.showDateStamp
-                        ? 'border-[#F6E9D7] bg-[#4C1719] text-[#F6E9D7]'
-                        : 'border-[#F6E9D7]/25 text-[#C9A89B]'
-                    }`}
-                  >
-                    Ngày chụp · {settings.showDateStamp ? 'Bật' : 'Tắt'}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onUpdateSettings({
-                        useFrameDefaultTagline: !settings.useFrameDefaultTagline,
-                      })
-                    }
-                    className={`min-h-12 rounded-xl border px-3 font-mono text-sm font-semibold ${
-                      !settings.useFrameDefaultTagline
-                        ? 'border-[#F6E9D7] bg-[#4C1719] text-[#F6E9D7]'
-                        : 'border-[#F6E9D7]/25 text-[#C9A89B]'
-                    }`}
-                  >
-                    {settings.useFrameDefaultTagline ? 'Theo khung' : 'Tự viết'}
-                  </button>
-                </div>
-
-                {!settings.useFrameDefaultTagline && (
-                  <div className="space-y-1">
-                    <label className="block font-mono text-sm text-[#C9A89B]">
-                      Lời nhắn cuối ảnh
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={70}
-                      value={settings.footerTagline}
-                      onChange={(e) =>
-                        onUpdateSettings({ footerTagline: e.target.value })
-                      }
-                      className="min-h-12 w-full rounded-xl border border-[#F6E9D7]/25 bg-[#25090A] px-3 text-base text-[#F6E9D7] focus:border-[#F6E9D7] focus:outline-none"
-                    />
-                  </div>
-                )}
+                <p className="text-sm leading-relaxed text-[#DFC4B8]">
+                  Tên sự kiện và dòng chữ bên dưới hiện ở trang chủ và trang nhận ảnh. Chữ in trên khung theo thiết kế gốc.
+                </p>
 
                 {devices.length > 0 && (
                   <div className="space-y-1 pt-1">

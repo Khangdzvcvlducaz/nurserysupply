@@ -292,7 +292,7 @@ export function HostDrawer({
                   {/* Editable Christmas Event Copy */}
                   <section className="space-y-3">
                     <h3 className="text-sm font-bold text-[#660E20]">
-                      Chữ trên trang chủ và dải ảnh
+                      Chữ trên trang chủ và trang nhận ảnh
                     </h3>
 
                     <div className="space-y-1.5">
@@ -327,37 +327,9 @@ export function HostDrawer({
                       />
                     </div>
 
-                    <label className="flex min-h-12 cursor-pointer items-center justify-between rounded-xl border border-[#4A0B18]/15 bg-white px-3.5 text-sm font-medium">
-                      <span>Dùng lời nhắn có sẵn của khung</span>
-                      <input
-                        type="checkbox"
-                        checked={settings.useFrameDefaultTagline}
-                        onChange={(e) =>
-                          onUpdateSettings({
-                            useFrameDefaultTagline: e.target.checked,
-                          })
-                        }
-                        className="h-5 w-5 accent-[#660E20]"
-                      />
-                    </label>
-
-                    {!settings.useFrameDefaultTagline && (
-                      <div className="space-y-1.5">
-                        <label className="block text-sm font-medium text-[#6A454C]">
-                          Lời nhắn tự viết
-                        </label>
-                        <input
-                          type="text"
-                          maxLength={70}
-                          value={settings.footerTagline}
-                          onChange={(e) =>
-                            onUpdateSettings({ footerTagline: e.target.value })
-                          }
-                          placeholder="Đông lạnh nhưng ấm lòng!"
-                          className="min-h-12 w-full rounded-xl border border-[#4A0B18]/20 bg-white px-3.5 text-base text-[#2D0A11] focus:border-[#660E20] focus:outline-none"
-                        />
-                      </div>
-                    )}
+                    <p className="text-sm leading-relaxed text-[#6F4D53]">
+                      Chữ in trên khung theo thiết kế gốc.
+                    </p>
                   </section>
 
                   <hr className="border-[#4A0B18]/12" />

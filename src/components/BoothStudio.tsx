@@ -1,4 +1,5 @@
 import {
+  ArrowDown,
   ArrowRight,
   Camera,
   Check,
@@ -17,6 +18,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCameraStream } from '../hooks/useCameraStream';
 import {
   BoothSettings,
+  CUSTOM_FRAME_NAME,
   FilterId,
   FRAME_THEMES,
   FrameId,
@@ -88,6 +90,7 @@ export function BoothStudio({
   const timersRef = useRef<number[]>([]);
   const mountedRef = useRef(true);
   const slotFileInputRef = useRef<HTMLInputElement | null>(null);
+  const editorRef = useRef<HTMLDivElement | null>(null);
 
   const {
     videoRef,
@@ -281,7 +284,7 @@ export function BoothStudio({
       return;
     }
     if (cameraStatus !== 'ready') {
-      showToast('Camera is not ready — switch to Upload or Demo poses.');
+      showToast('Máy ảnh chưa sẵn sàng. Thử tải ảnh lên hoặc dùng ảnh mẫu.');
       return;
     }
 
@@ -324,14 +327,14 @@ export function BoothStudio({
   const handleFlipCamera = () => {
     if (devices.length <= 1) {
       startCamera(settings.selectedCameraId);
-      showToast(devices[0]?.label || 'Refreshed camera');
+      showToast(devices[0]?.label || 'Đã dò lại máy ảnh');
       return;
     }
     const currentId = settings.selectedCameraId || activeDeviceId;
     const currentIndex = devices.findIndex((d) => d.deviceId === currentId);
     const nextCam = devices[(currentIndex + 1) % devices.length];
     onUpdateSettings({ selectedCameraId: nextCam.deviceId });
-    showToast(`Camera: ${nextCam.label}`);
+    showToast(`Đã chuyển sang ${nextCam.label}`);
   };
 
   const handleLoadDemoPoses = () => {
@@ -340,7 +343,7 @@ export function BoothStudio({
     setCountdown(null);
     setShots([...SAMPLE_BOOTH_IMAGES]);
     setSelectedSlot(0);
-    showToast('Loaded 4 Christmas demo poses.');
+    showToast('4 ảnh mẫu đã lên sóng.');
   };
 
   const handleClearShots = () => {
@@ -365,8 +368,8 @@ export function BoothStudio({
             reader.onload = () =>
               typeof reader.result === 'string'
                 ? resolve(reader.result)
-                : reject(new Error('Read error'));
-            reader.onerror = () => reject(new Error('Read error'));
+                : reject(new Error('Không đọc được ảnh.'));
+            reader.onerror = () => reject(new Error('Không đọc được ảnh.'));
             reader.readAsDataURL(file);
           })
       )
@@ -398,7 +401,7 @@ export function BoothStudio({
           defaultFrameId: 'custom',
         });
         setFrameId('custom');
-        showToast('Custom Canva PNG frame applied!');
+        showToast('Đã lên khung Canva của bạn.');
       }
     };
     reader.readAsDataURL(file);
@@ -407,7 +410,7 @@ export function BoothStudio({
   const publishStripForQr = useCallback(async () => {
     const filled = shots.filter(Boolean);
     if (filled.length === 0) {
-      setPublishError('Snap or upload at least 1 photo before generating a QR code.');
+      setPublishError('Cần ít nhất 1 ảnh để tạo mã QR.');
       return;
     }
 
@@ -429,8 +432,8 @@ export function BoothStudio({
       const filterName = activeFilterSpec.name;
       const frameName =
         frameId === 'custom'
-          ? 'Custom Frame'
-          : FRAME_THEMES.find((t) => t.id === frameId)?.name || 'Bordeaux Foil';
+          ? CUSTOM_FRAME_NAME
+          : FRAME_THEMES.find((t) => t.id === frameId)?.name || FRAME_THEMES[0].name;
 
       const res = await fetch('/api/strips', {
         method: 'POST',
@@ -446,15 +449,13 @@ export function BoothStudio({
       });
 
       if (!res.ok) {
-        throw new Error('Could not generate live QR link. You can still AirDrop or Save.');
+        throw new Error(`HTTP ${res.status}`);
       }
 
       const data = (await res.json()) as { strip: SharedStripRecord };
       setSharedRecord(data.strip);
-    } catch (err) {
-      setPublishError(
-        err instanceof Error ? err.message : 'Unable to reach sharing server.'
-      );
+    } catch {
+      setPublishError('Không tạo được mã QR. Bạn vẫn có thể chia sẻ hoặc lưu ảnh.');
     } finally {
       setIsPublishing(false);
     }
@@ -475,54 +476,53 @@ export function BoothStudio({
   const activePrintSrc = sharedRecord?.printUrl || livePreview?.printSheetDataUrl || activeStripSrc;
 
   return (
-    <section className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 pb-5 sm:px-6">
-      {/* Exact 3-Column Monbooth Studio Grid (Landscape iPad / Desktop) -> Stacks smoothly on Portrait */}
-      <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
+    <section className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6">
+      <div className="studio-layout grid flex-1 items-start gap-4">
         {/* ============================================================
             COLUMN 1 (Left ~42%): Camera / Upload Monitor + Shutter + Strip Frames
            ============================================================ */}
-        <div className="flex flex-col justify-between gap-3.5 rounded-[24px] border border-[#F6E9D7]/24 bg-[#340E0F]/80 p-4 lg:col-span-5">
+        <div className="studio-capture flex min-w-0 flex-col gap-4 rounded-[24px] border border-[#F6E9D7]/24 bg-[#340E0F]/80 p-4">
           {/* Top Bar: Camera | Upload toggle + Demo poses / Clear */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex rounded-full border border-[#F6E9D7]/35 bg-[#2A0A0B] p-0.5 font-mono text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex rounded-full border border-[#F6E9D7]/35 bg-[#2A0A0B] p-0.5 font-mono text-sm">
               <button
                 type="button"
                 onClick={() => setInputMode('camera')}
-                className={`min-h-[34px] rounded-full px-4 font-semibold transition-colors ${
+                className={`min-h-12 rounded-full px-3 font-semibold transition-colors ${
                   inputMode === 'camera'
                     ? 'bg-[#F6E9D7] text-[#3A1111]'
                     : 'text-[#DFC4B8] hover:text-[#F6E9D7]'
                 }`}
               >
-                Camera
+                Chụp ảnh
               </button>
               <button
                 type="button"
                 onClick={() => setInputMode('upload')}
-                className={`min-h-[34px] rounded-full px-4 font-semibold transition-colors ${
+                className={`min-h-12 rounded-full px-3 font-semibold transition-colors ${
                   inputMode === 'upload'
                     ? 'bg-[#F6E9D7] text-[#3A1111]'
                     : 'text-[#DFC4B8] hover:text-[#F6E9D7]'
                 }`}
               >
-                Upload
+                Tải ảnh
               </button>
             </div>
 
-            <div className="flex items-center gap-4 font-mono text-xs text-[#DFC4B8]">
+            <div className="flex items-center gap-1 font-mono text-sm text-[#DFC4B8]">
               <button
                 type="button"
                 onClick={handleLoadDemoPoses}
-                className="min-h-[36px] transition-colors hover:text-[#F6E9D7]"
+                className="min-h-12 min-w-12 rounded-lg px-1.5 transition-colors hover:bg-[#F6E9D7]/10 hover:text-[#F6E9D7]"
               >
-                Demo poses
+                Ảnh mẫu
               </button>
               <button
                 type="button"
                 onClick={handleClearShots}
-                className="min-h-[36px] transition-colors hover:text-[#F6E9D7]"
+                className="min-h-12 min-w-12 rounded-lg px-1.5 transition-colors hover:bg-[#F6E9D7]/10 hover:text-[#F6E9D7]"
               >
-                Clear
+                Xóa ảnh
               </button>
             </div>
           </div>
@@ -544,10 +544,10 @@ export function BoothStudio({
                 />
 
                 {/* Top-Left SHOT tag & Top-Right FILTER tag matching screenshot */}
-                <div className="pointer-events-none absolute top-3 left-3 rounded bg-black/55 px-2.5 py-1 font-mono text-[11px] font-semibold tracking-wider text-[#F6E9D7] backdrop-blur-xs tabular-nums">
-                  SHOT {selectedSlot + 1} / 4
+                <div className="pointer-events-none absolute top-3 left-3 rounded bg-black/55 px-2.5 py-1 font-mono text-sm font-semibold tracking-wider text-[#F6E9D7] backdrop-blur-xs tabular-nums">
+                  ẢNH {selectedSlot + 1} / 4
                 </div>
-                <div className="pointer-events-none absolute top-3 right-3 rounded bg-black/55 px-2.5 py-1 font-mono text-[11px] font-semibold tracking-wider text-[#F6E9D7] uppercase backdrop-blur-xs">
+                <div className="pointer-events-none absolute top-3 right-3 rounded bg-black/55 px-2.5 py-1 font-mono text-sm font-semibold tracking-wider text-[#F6E9D7] uppercase backdrop-blur-xs">
                   {activeFilterSpec.name}
                 </div>
 
@@ -583,32 +583,32 @@ export function BoothStudio({
                 {cameraStatus === 'loading' && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-[#24090A]/92 p-4 text-center">
                     <RefreshCw className="h-6 w-6 animate-spin text-[#F6E9D7]" />
-                    <span className="font-mono text-xs text-[#DFC4B8]">
-                      Connecting camera...
+                    <span className="font-mono text-sm text-[#DFC4B8]">
+                      Đang kết nối máy ảnh…
                     </span>
                   </div>
                 )}
 
                 {cameraStatus === 'error' && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 bg-[#24090A]/95 p-6 text-center">
-                    <Camera className="h-8 w-8 text-[#F6E9D7]/70" />
-                    <p className="max-w-sm font-mono text-xs leading-relaxed text-[#DFC4B8]">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center-safe gap-2.5 overflow-y-auto bg-[#24090A]/95 p-3 text-center sm:p-4">
+                    <Camera className="h-7 w-7 shrink-0 text-[#F6E9D7]/70" />
+                    <p className="max-w-sm font-mono text-sm leading-relaxed text-[#DFC4B8]">
                       {cameraError}
                     </p>
                     <div className="flex flex-wrap items-center justify-center gap-2.5">
                       <button
                         type="button"
                         onClick={() => startCamera(settings.selectedCameraId)}
-                        className="min-h-[40px] rounded-full bg-[#F6E9D7] px-4 font-mono text-xs font-bold text-[#3A1111]"
+                        className="min-h-12 rounded-full bg-[#F6E9D7] px-4 font-mono text-sm font-bold text-[#3A1111]"
                       >
-                        Retry Camera
+                        Thử lại
                       </button>
                       <button
                         type="button"
                         onClick={() => setInputMode('upload')}
-                        className="min-h-[40px] rounded-full border border-[#F6E9D7]/40 px-4 font-mono text-xs text-[#F6E9D7]"
+                        className="min-h-12 rounded-full border border-[#F6E9D7]/40 px-4 font-mono text-sm text-[#F6E9D7]"
                       >
-                        Switch to Upload
+                        Tải ảnh lên
                       </button>
                     </div>
                   </div>
@@ -622,10 +622,10 @@ export function BoothStudio({
                 </div>
                 <div>
                   <p className="font-mono text-sm font-bold text-[#F6E9D7]">
-                    Tap to upload 1–4 photos
+                    Chọn 1–4 tấm ưng ý
                   </p>
-                  <p className="mt-1 font-mono text-xs text-[#C9A89B]">
-                    From iPad Photos or external camera SD card
+                  <p className="mt-1 font-mono text-sm text-[#C9A89B]">
+                    Lấy từ thư viện ảnh hoặc thẻ nhớ.
                   </p>
                 </div>
                 <input
@@ -648,9 +648,9 @@ export function BoothStudio({
               type="button"
               disabled={isShooting}
               onClick={handleCycleTimer}
-              className="min-h-[40px] rounded-full border border-[#F6E9D7]/30 bg-transparent px-3 font-mono text-xs text-[#F6E9D7] transition-colors hover:border-[#F6E9D7]/70 disabled:opacity-45"
+              className="min-h-12 rounded-full border border-[#F6E9D7]/30 bg-transparent px-3 font-mono text-sm text-[#F6E9D7] transition-colors hover:border-[#F6E9D7]/70 disabled:opacity-45"
             >
-              Timer: <strong className="font-bold">{settings.countdownSeconds}s</strong>
+              Hẹn giờ <strong className="font-bold">{settings.countdownSeconds}s</strong>
             </button>
 
             <button
@@ -659,11 +659,11 @@ export function BoothStudio({
               onClick={handleFlipCamera}
               title={
                 devices.find((d) => d.deviceId === (settings.selectedCameraId || activeDeviceId))
-                  ?.label || 'Switch connected camera'
+                  ?.label || 'Đổi máy ảnh đang kết nối'
               }
-              className="min-h-[40px] truncate rounded-full border border-[#F6E9D7]/30 bg-transparent px-3 font-mono text-xs text-[#F6E9D7] transition-colors hover:border-[#F6E9D7]/70 disabled:opacity-45"
+              className="min-h-12 rounded-full border border-[#F6E9D7]/30 bg-transparent px-2 font-mono text-sm leading-tight text-[#F6E9D7] transition-colors hover:border-[#F6E9D7]/70 disabled:opacity-45"
             >
-              Flip Cam
+              Đổi máy ảnh
             </button>
 
             <button
@@ -671,13 +671,13 @@ export function BoothStudio({
               onClick={() =>
                 onUpdateSettings({ mirrorPreview: !settings.mirrorPreview })
               }
-              className={`min-h-[40px] rounded-full border px-3 font-mono text-xs font-semibold transition-colors ${
+              className={`min-h-12 rounded-full border px-3 font-mono text-sm font-semibold transition-colors ${
                 settings.mirrorPreview
                   ? 'border-2 border-[#F6E9D7] bg-[#24090A] text-[#F6E9D7]'
                   : 'border-[#F6E9D7]/30 text-[#C9A89B] hover:border-[#F6E9D7]/60'
               }`}
             >
-              Mirror: {settings.mirrorPreview ? 'On' : 'Off'}
+              Lật gương · {settings.mirrorPreview ? 'Bật' : 'Tắt'}
             </button>
           </div>
 
@@ -686,33 +686,33 @@ export function BoothStudio({
             <button
               type="button"
               onClick={handleSnapFourStrip}
-              className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2.5 rounded-full bg-[#F6E9D7] px-5 font-mono text-xs font-bold tracking-[0.1em] whitespace-nowrap text-[#3A1111] uppercase shadow-md transition-transform duration-150 hover:bg-[#FFF5E8] active:scale-[0.98]"
+              className="inline-flex min-h-14 flex-1 items-center justify-center gap-2.5 rounded-full bg-[#F6E9D7] px-3 font-mono text-base font-bold text-[#3A1111] shadow-md transition-transform duration-150 hover:bg-[#FFF5E8] active:scale-[0.98]"
             >
               <span
                 aria-hidden="true"
                 className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#B93A32]"
               />
-              <span>{isShooting ? 'STOP SEQUENCE' : 'SNAP 4-SHOT STRIP'}</span>
+              <span>{isShooting ? 'Dừng chụp' : 'Chụp 4 kiểu'}</span>
             </button>
 
             <button
               type="button"
               disabled={isShooting || cameraStatus !== 'ready'}
               onClick={handleSnapOne}
-              className="min-h-[48px] shrink-0 rounded-full border border-[#F6E9D7]/45 bg-transparent px-5 font-mono text-xs font-bold tracking-[0.1em] whitespace-nowrap text-[#F6E9D7] uppercase transition-colors hover:border-[#F6E9D7] hover:bg-[#F6E9D7]/10 disabled:opacity-40"
+              className="min-h-14 shrink-0 rounded-full border border-[#F6E9D7]/45 bg-transparent px-4 font-mono text-base font-bold whitespace-nowrap text-[#F6E9D7] transition-colors hover:border-[#F6E9D7] hover:bg-[#F6E9D7]/10 disabled:opacity-40"
             >
-              SNAP 1
+              Chụp 1
             </button>
           </div>
 
           {/* Bottom Strip Frames Selector (+ 1, + 2, + 3, + 4) */}
           <div className="pt-1">
-            <div className="mb-2 flex items-center justify-between gap-2 font-mono text-[11px]">
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-mono text-sm">
               <span className="font-bold tracking-[0.12em] text-[#F6E9D7] uppercase">
-                STRIP FRAMES
+                4 ô ảnh
               </span>
-              <span className="truncate text-[#C9A89B]">
-                Tap any slot to retake or replace
+              <span className="text-[#DFC4B8]">
+                Chạm một ô để chụp lại hoặc thay ảnh
               </span>
             </div>
 
@@ -733,7 +733,9 @@ export function BoothStudio({
                       setSelectedSlot(idx);
                       slotFileInputRef.current?.click();
                     }}
-                    className={`group relative aspect-[4/3] overflow-hidden rounded-xl transition-all ${
+                    aria-label={`Chọn ảnh ${idx + 1}`}
+                    aria-pressed={isSelected}
+                    className={`group relative aspect-[4/3] min-h-12 overflow-hidden rounded-xl transition-all ${
                       isSelected
                         ? 'border-2 border-[#F6E9D7] bg-[#280A0B]'
                         : shot
@@ -745,17 +747,17 @@ export function BoothStudio({
                       <>
                         <img
                           src={shot}
-                          alt={`Slot ${idx + 1}`}
+                          alt={`Ảnh ${idx + 1}`}
                           referrerPolicy="no-referrer"
                           className="h-full w-full object-cover"
                           style={{ filter: activeFilterSpec.cssFilter }}
                         />
-                        <span className="absolute right-1 bottom-1 rounded bg-black/65 px-1.5 py-0.5 font-mono text-[10px] text-[#F6E9D7]">
+                        <span className="absolute right-1 bottom-1 rounded bg-black/65 px-1.5 py-0.5 font-mono text-sm text-[#F6E9D7]">
                           {idx + 1}
                         </span>
                       </>
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center font-mono text-xs text-[#DFC4B8]">
+                      <div className="flex h-full w-full items-center justify-center font-mono text-sm text-[#DFC4B8]">
                         + {idx + 1}
                       </div>
                     )}
@@ -776,18 +778,28 @@ export function BoothStudio({
             />
 
             {toast && (
-              <p className="mt-2 font-mono text-[11px] text-[#F2D398]">{toast}</p>
+              <p className="mt-2 font-mono text-sm text-[#F2D398]">{toast}</p>
             )}
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              editorRef.current?.focus({ preventScroll: true });
+              editorRef.current?.scrollIntoView({ block: 'start' });
+            }}
+            className="studio-edit-jump inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#F6E9D7]/45 px-4 text-base font-bold text-[#F6E9D7] hover:bg-[#F6E9D7]/10"
+          >
+            Chỉnh và lưu ảnh <ArrowDown className="h-4 w-4" />
+          </button>
         </div>
 
         {/* ============================================================
             COLUMN 2 (Center ~24%): Live Vertical Print Preview Chamber
            ============================================================ */}
-        <div className="flex flex-col items-center justify-between rounded-[24px] border border-[#F6E9D7]/24 bg-[#340E0F]/80 p-4 lg:col-span-3">
+        <div className="studio-preview flex min-w-0 flex-col items-center rounded-[24px] border border-[#F6E9D7]/24 bg-[#340E0F]/80 p-4">
           <div className="relative flex w-full flex-1 items-center justify-center py-1">
             {(filledCount === 0 && sharedRecord) || livePreview ? (
-              <div className="relative inline-block">
+              <div className="relative max-w-full">
                 <img
                   src={
                     filledCount === 0 && sharedRecord
@@ -798,9 +810,9 @@ export function BoothStudio({
                         ? livePreview!.stripDataUrl
                         : livePreview!.printSheetDataUrl
                   }
-                  alt="Live 4-photo Christmas strip preview"
+                  alt="Dải ảnh xem trước"
                   referrerPolicy="no-referrer"
-                  className="max-h-[68vh] w-auto rounded-[4px] shadow-[0_18px_40px_rgba(0,0,0,0.55)]"
+                  className="max-h-[min(64dvh,640px)] w-auto rounded-[4px] shadow-[0_18px_40px_rgba(0,0,0,0.55)]"
                 />
 
                 {/* Clickable transparent slot overlays on Single Strip Preview */}
@@ -812,9 +824,9 @@ export function BoothStudio({
                         type="button"
                         onClick={() => {
                           setSelectedSlot(slotIdx);
-                          showToast(`Selected slot 0${slotIdx + 1} — tap SNAP 1 or upload`);
+                          showToast(`Đã chọn ô ${slotIdx + 1}. Bấm Chụp 1 hoặc tải ảnh lên.`);
                         }}
-                        aria-label={`Select strip slot ${slotIdx + 1}`}
+                        aria-label={`Chọn ô ảnh ${slotIdx + 1}`}
                         className={`rounded transition-all ${
                           selectedSlot === slotIdx
                             ? 'ring-2 ring-[#F6E9D7]/80'
@@ -826,30 +838,30 @@ export function BoothStudio({
                 )}
               </div>
             ) : (
-              <div className="flex h-[460px] w-[160px] items-center justify-center rounded border border-[#F6E9D7]/20 font-mono text-xs text-[#DFC4B8]">
-                Loading strip...
+              <div className="flex h-[min(64dvh,640px)] w-full max-w-44 items-center justify-center rounded border border-[#F6E9D7]/20 px-3 text-center font-mono text-sm text-[#DFC4B8]">
+                Đang ráp dải ảnh…
               </div>
             )}
           </div>
 
-          <p className="mt-3 text-center font-mono text-[11px] leading-relaxed text-[#C9A89B]">
-            Live print preview · Click a photo slot on the strip to edit
+          <p className="mt-3 text-center font-mono text-sm leading-relaxed text-[#C9A89B]">
+            Chạm vào một ô trên dải ảnh để chỉnh.
           </p>
         </div>
 
         {/* ============================================================
             COLUMN 3 (Right ~34%): 4-Step Studio Panel (TEMPLATE / LOOK / TEXT / SAVE)
            ============================================================ */}
-        <div className="flex flex-col justify-between rounded-[24px] border border-[#F6E9D7]/24 bg-[#340E0F]/80 p-5 lg:col-span-4">
+        <div ref={editorRef} tabIndex={-1} aria-label="Chỉnh và lưu ảnh" className="studio-editor flex min-w-0 scroll-mt-4 flex-col rounded-[24px] border border-[#F6E9D7]/24 bg-[#340E0F]/80 p-4 focus:outline-none sm:p-5">
           {/* Top 4-Step Numbered Stepper */}
           <div>
             <div className="mb-5 flex items-center justify-between px-1">
               {(
                 [
-                  { num: 1 as RightStep, label: 'TEMPLATE' },
-                  { num: 2 as RightStep, label: 'LOOK' },
-                  { num: 3 as RightStep, label: 'TEXT' },
-                  { num: 4 as RightStep, label: 'SAVE' },
+                  { num: 1 as RightStep, label: 'Khung' },
+                  { num: 2 as RightStep, label: 'Màu' },
+                  { num: 3 as RightStep, label: 'Chữ' },
+                  { num: 4 as RightStep, label: 'Lưu' },
                 ]
               ).map((step, idx) => {
                 const active = rightStep === step.num;
@@ -859,10 +871,11 @@ export function BoothStudio({
                     <button
                       type="button"
                       onClick={() => goToStep(step.num)}
-                      className="flex flex-col items-center gap-1.5 focus-visible:outline-none"
+                      aria-current={active ? 'step' : undefined}
+                      className="flex min-h-12 min-w-12 flex-col items-center gap-1.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
                       <span
-                        className={`flex h-9 w-9 items-center justify-center rounded-full border font-mono text-xs font-bold transition-colors ${
+                        className={`flex h-12 w-12 items-center justify-center rounded-full border font-mono text-base font-bold transition-colors ${
                           active
                             ? 'border-[#F6E9D7] bg-[#F6E9D7] text-[#3A1111]'
                             : done
@@ -873,7 +886,7 @@ export function BoothStudio({
                         {step.num}
                       </span>
                       <span
-                        className={`font-mono text-[10px] tracking-[0.14em] ${
+                        className={`font-mono text-sm tracking-[0.14em] ${
                           active ? 'font-bold text-[#F6E9D7]' : 'text-[#C9A89B]'
                         }`}
                       >
@@ -894,20 +907,20 @@ export function BoothStudio({
             {/* STEP 1: TEMPLATE (Matches screenshot's Custom Strip box + 3-col strip cards) */}
             {rightStep === 1 && (
               <div className="space-y-4">
-                {/* Dashed Custom Canva Strip Box */}
+                {/* Dashed Khung Canva riêng Box */}
                 <div className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-[#F6E9D7]/32 bg-[#2B0A0B]/70 px-3.5 py-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#C82841] text-[#FFF5EA]">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#C82841] text-[#FFF5EA]">
                       <Sparkles className="h-4 w-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-[#F6E9D7]">
-                        Custom Canva Strip
+                      <p className="text-sm font-bold leading-snug text-[#F6E9D7]">
+                        Khung Canva
                       </p>
-                      <p className="truncate text-[11px] text-[#C9A89B]">
+                      <p className="text-sm leading-snug text-[#DFC4B8]">
                         {settings.customFrameDataUrl
-                          ? 'Transparent 2×6 PNG frame loaded'
-                          : 'Upload transparent 2×6 PNG overlay'}
+                          ? 'Đã tải khung PNG'
+                          : 'PNG trong suốt 2×6'}
                       </p>
                     </div>
                   </div>
@@ -917,13 +930,13 @@ export function BoothStudio({
                       <button
                         type="button"
                         onClick={() => setFrameId('custom')}
-                        className={`min-h-[34px] rounded-full border px-3 font-mono text-[10px] font-bold uppercase ${
+                        className={`min-h-12 rounded-full border px-3 font-mono text-sm font-bold uppercase ${
                           frameId === 'custom'
                             ? 'border-[#F6E9D7] bg-[#F6E9D7] text-[#3A1111]'
                             : 'border-[#F6E9D7]/40 text-[#F6E9D7]'
                         }`}
                       >
-                        USE
+                        Dùng
                       </button>
                       <button
                         type="button"
@@ -934,15 +947,15 @@ export function BoothStudio({
                           });
                           if (frameId === 'custom') setFrameId('bordeaux-santa');
                         }}
-                        className="min-h-[34px] rounded-full border border-[#F6E9D7]/25 px-2.5 font-mono text-[10px] text-[#DFC4B8] hover:text-white"
+                        className="min-h-12 rounded-full border border-[#F6E9D7]/25 px-2.5 font-mono text-sm text-[#DFC4B8] hover:text-white"
                       >
                         ×
                       </button>
                     </div>
                   ) : (
-                    <label className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[#F6E9D7]/45 px-3.5 font-mono text-[10px] font-bold tracking-wider text-[#F6E9D7] uppercase transition-colors hover:bg-[#F6E9D7]/10">
+                    <label className="inline-flex min-h-12 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[#F6E9D7]/45 px-3.5 font-mono text-sm font-bold tracking-wider text-[#F6E9D7] uppercase transition-colors hover:bg-[#F6E9D7]/10">
                       <Upload className="h-3 w-3" />
-                      <span>OPEN</span>
+                      <span>Tải lên</span>
                       <input
                         type="file"
                         accept="image/png"
@@ -958,39 +971,39 @@ export function BoothStudio({
                 </div>
 
                 {/* CHOOSE A STRIP header + 2x6 / 4x6 pill switch */}
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-bold tracking-[0.12em] text-[#F6E9D7] uppercase">
-                    CHOOSE A STRIP
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-sm font-bold tracking-[0.12em] text-[#F6E9D7] uppercase">
+                    Chọn khung ảnh
                   </span>
 
-                  <div className="inline-flex rounded-full border border-[#F6E9D7]/30 bg-[#29090A] p-0.5 font-mono text-[11px]">
+                  <div className="inline-flex rounded-full border border-[#F6E9D7]/30 bg-[#29090A] p-0.5 font-mono text-sm">
                     <button
                       type="button"
                       onClick={() => setPreviewFormat('strip')}
-                      className={`min-h-[28px] rounded-full px-3 font-semibold transition-colors ${
+                      className={`min-h-12 rounded-full px-3 font-semibold transition-colors ${
                         previewFormat === 'strip'
                           ? 'bg-[#F6E9D7] text-[#3A1111]'
                           : 'text-[#C9A89B] hover:text-[#F6E9D7]'
                       }`}
                     >
-                      2×6 Strip
+                      Dải 2×6
                     </button>
                     <button
                       type="button"
                       onClick={() => setPreviewFormat('print')}
-                      className={`min-h-[28px] rounded-full px-3 font-semibold transition-colors ${
+                      className={`min-h-12 rounded-full px-3 font-semibold transition-colors ${
                         previewFormat === 'print'
                           ? 'bg-[#F6E9D7] text-[#3A1111]'
                           : 'text-[#C9A89B] hover:text-[#F6E9D7]'
                       }`}
                     >
-                      4×6 Pair
+                      Bản in 4×6
                     </button>
                   </div>
                 </div>
 
                 {/* 3-Column Scrollable Strip Template Cards Grid (matching screenshot!) */}
-                <div className="studio-scrollbar grid max-h-[46vh] grid-cols-2 gap-2.5 overflow-y-auto pr-1.5 sm:grid-cols-3">
+                <div className="studio-templates grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2.5">
                   {FRAME_THEMES.map((theme) => {
                     const selected = frameId === theme.id;
                     const thumbUrl = templateThumbs[theme.id];
@@ -1009,8 +1022,8 @@ export function BoothStudio({
                         }`}
                       >
                         {theme.isNew && (
-                          <span className="absolute top-1.5 right-1.5 rounded bg-[#D42E4C] px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider text-white uppercase">
-                            NEW
+                          <span className="absolute top-1.5 right-1.5 rounded bg-[#D42E4C] px-1.5 py-0.5 font-mono text-sm font-bold tracking-wider text-white uppercase">
+                            Mới
                           </span>
                         )}
 
@@ -1030,10 +1043,10 @@ export function BoothStudio({
                           )}
                         </div>
 
-                        <span className="mt-1.5 line-clamp-1 text-xs font-bold text-[#F6E9D7]">
+                        <span className="mt-1.5 text-sm font-bold leading-snug text-[#F6E9D7]">
                           {theme.name}
                         </span>
-                        <span className="mt-0.5 line-clamp-2 text-[10px] leading-tight text-[#C9A89B]">
+                        <span className="mt-0.5 line-clamp-2 text-sm leading-tight text-[#C9A89B]">
                           {theme.subtitle}
                         </span>
                       </button>
@@ -1047,8 +1060,8 @@ export function BoothStudio({
             {rightStep === 2 && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-bold tracking-[0.12em] text-[#F6E9D7] uppercase">
-                    VINTAGE FILM LOOK
+                  <span className="font-mono text-sm font-bold tracking-[0.12em] text-[#F6E9D7] uppercase">
+                    Màu phim
                   </span>
                   <button
                     type="button"
@@ -1057,13 +1070,13 @@ export function BoothStudio({
                       setGrainEnabled(next);
                       onUpdateSettings({ grainEnabled: next });
                     }}
-                    className={`min-h-[32px] rounded-full border px-3 font-mono text-[11px] font-semibold transition-colors ${
+                    className={`min-h-12 rounded-full border px-3 font-mono text-sm font-semibold transition-colors ${
                       grainEnabled
                         ? 'border-[#F6E9D7] bg-[#F6E9D7] text-[#3A1111]'
                         : 'border-[#F6E9D7]/30 text-[#DFC4B8]'
                     }`}
                   >
-                    Film Grain: {grainEnabled ? 'On' : 'Off'}
+                    Hạt phim · {grainEnabled ? 'Bật' : 'Tắt'}
                   </button>
                 </div>
 
@@ -1091,15 +1104,15 @@ export function BoothStudio({
                             style={{ backgroundColor: f.swatchColor }}
                           />
                           <div className="min-w-0">
-                            <p className="truncate text-xs font-bold text-[#F6E9D7]">
+                            <p className="truncate text-sm font-bold text-[#F6E9D7]">
                               {f.name}
                             </p>
-                            <p className="truncate text-[11px] text-[#C9A89B]">
+                            <p className="text-sm leading-snug text-[#DFC4B8]">
                               {f.shortNote}
                             </p>
                           </div>
                         </div>
-                        <span className="shrink-0 font-mono text-[10px] text-[#E6C896]">
+                        <span className="shrink-0 font-mono text-sm text-[#E6C896]">
                           {f.code}
                         </span>
                       </button>
@@ -1112,26 +1125,26 @@ export function BoothStudio({
             {/* STEP 3: TEXT & EXTERNAL CAMERA */}
             {rightStep === 3 && (
               <div className="space-y-3.5">
-                <span className="block font-mono text-xs font-bold tracking-[0.12em] text-[#F6E9D7] uppercase">
-                  EVENT BRANDING &amp; CAMERA
+                <span className="block font-mono text-sm font-bold tracking-[0.12em] text-[#F6E9D7] uppercase">
+                  Chữ trên ảnh và máy ảnh
                 </span>
 
                 <div className="space-y-1">
-                  <label className="block font-mono text-[11px] text-[#C9A89B]">
-                    Event Title (Header)
+                  <label className="block font-mono text-sm text-[#C9A89B]">
+                    Tiêu đề trên ảnh
                   </label>
                   <input
                     type="text"
                     maxLength={60}
                     value={settings.eventTitle}
                     onChange={(e) => onUpdateSettings({ eventTitle: e.target.value })}
-                    className="min-h-[42px] w-full rounded-xl border border-[#F6E9D7]/25 bg-[#25090A] px-3 text-sm text-[#F6E9D7] focus:border-[#F6E9D7] focus:outline-none"
+                    className="min-h-12 w-full rounded-xl border border-[#F6E9D7]/25 bg-[#25090A] px-3 text-base text-[#F6E9D7] focus:border-[#F6E9D7] focus:outline-none"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block font-mono text-[11px] text-[#C9A89B]">
-                    Subtitle
+                  <label className="block font-mono text-sm text-[#C9A89B]">
+                    Dòng chữ bên dưới
                   </label>
                   <input
                     type="text"
@@ -1140,7 +1153,7 @@ export function BoothStudio({
                     onChange={(e) =>
                       onUpdateSettings({ eventSubtitle: e.target.value })
                     }
-                    className="min-h-[42px] w-full rounded-xl border border-[#F6E9D7]/25 bg-[#25090A] px-3 text-sm text-[#F6E9D7] focus:border-[#F6E9D7] focus:outline-none"
+                    className="min-h-12 w-full rounded-xl border border-[#F6E9D7]/25 bg-[#25090A] px-3 text-base text-[#F6E9D7] focus:border-[#F6E9D7] focus:outline-none"
                   />
                 </div>
 
@@ -1150,13 +1163,13 @@ export function BoothStudio({
                     onClick={() =>
                       onUpdateSettings({ showDateStamp: !settings.showDateStamp })
                     }
-                    className={`min-h-[40px] rounded-xl border px-3 font-mono text-[11px] font-semibold ${
+                    className={`min-h-12 rounded-xl border px-3 font-mono text-sm font-semibold ${
                       settings.showDateStamp
                         ? 'border-[#F6E9D7] bg-[#4C1719] text-[#F6E9D7]'
                         : 'border-[#F6E9D7]/25 text-[#C9A89B]'
                     }`}
                   >
-                    Date: {settings.showDateStamp ? 'On' : 'Off'}
+                    Ngày chụp · {settings.showDateStamp ? 'Bật' : 'Tắt'}
                   </button>
 
                   <button
@@ -1166,20 +1179,20 @@ export function BoothStudio({
                         useFrameDefaultTagline: !settings.useFrameDefaultTagline,
                       })
                     }
-                    className={`min-h-[40px] rounded-xl border px-3 font-mono text-[11px] font-semibold ${
+                    className={`min-h-12 rounded-xl border px-3 font-mono text-sm font-semibold ${
                       !settings.useFrameDefaultTagline
                         ? 'border-[#F6E9D7] bg-[#4C1719] text-[#F6E9D7]'
                         : 'border-[#F6E9D7]/25 text-[#C9A89B]'
                     }`}
                   >
-                    {settings.useFrameDefaultTagline ? 'Frame Quote' : 'Custom Quote'}
+                    {settings.useFrameDefaultTagline ? 'Theo khung' : 'Tự viết'}
                   </button>
                 </div>
 
                 {!settings.useFrameDefaultTagline && (
                   <div className="space-y-1">
-                    <label className="block font-mono text-[11px] text-[#C9A89B]">
-                      Custom Footer Text
+                    <label className="block font-mono text-sm text-[#C9A89B]">
+                      Lời nhắn cuối ảnh
                     </label>
                     <input
                       type="text"
@@ -1188,26 +1201,26 @@ export function BoothStudio({
                       onChange={(e) =>
                         onUpdateSettings({ footerTagline: e.target.value })
                       }
-                      className="min-h-[42px] w-full rounded-xl border border-[#F6E9D7]/25 bg-[#25090A] px-3 text-sm text-[#F6E9D7] focus:border-[#F6E9D7] focus:outline-none"
+                      className="min-h-12 w-full rounded-xl border border-[#F6E9D7]/25 bg-[#25090A] px-3 text-base text-[#F6E9D7] focus:border-[#F6E9D7] focus:outline-none"
                     />
                   </div>
                 )}
 
                 {devices.length > 0 && (
                   <div className="space-y-1 pt-1">
-                    <label className="block font-mono text-[11px] text-[#C9A89B]">
-                      Connected Camera Source
+                    <label className="block font-mono text-sm text-[#C9A89B]">
+                      Chọn máy ảnh
                     </label>
                     <select
                       value={settings.selectedCameraId || activeDeviceId}
                       onChange={(e) =>
                         onUpdateSettings({ selectedCameraId: e.target.value })
                       }
-                      className="min-h-[42px] w-full rounded-xl border border-[#F6E9D7]/25 bg-[#25090A] px-3 font-mono text-xs text-[#F6E9D7] focus:border-[#F6E9D7] focus:outline-none"
+                      className="min-h-12 w-full rounded-xl border border-[#F6E9D7]/25 bg-[#25090A] px-3 font-mono text-base text-[#F6E9D7] focus:border-[#F6E9D7] focus:outline-none"
                     >
                       {devices.map((cam) => (
                         <option key={cam.deviceId} value={cam.deviceId}>
-                          {cam.isExternal ? `External · ${cam.label}` : cam.label}
+                          {cam.isExternal ? `Máy rời · ${cam.label}` : cam.label}
                         </option>
                       ))}
                     </select>
@@ -1220,11 +1233,11 @@ export function BoothStudio({
             {rightStep === 4 && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-bold tracking-[0.12em] text-[#F6E9D7] uppercase">
-                    INSTANT QR &amp; PRINT
+                  <span className="font-mono text-sm font-bold tracking-[0.12em] text-[#F6E9D7] uppercase">
+                    Mã QR và bản in
                   </span>
-                  <span className="font-mono text-[11px] text-[#E6C896] tabular-nums">
-                    {filledCount}/4 shots
+                  <span className="font-mono text-sm text-[#E6C896] tabular-nums">
+                    {filledCount}/4 ảnh
                   </span>
                 </div>
 
@@ -1233,20 +1246,20 @@ export function BoothStudio({
                   {isPublishing ? (
                     <div className="flex h-40 flex-col items-center justify-center gap-2">
                       <Loader2 className="h-6 w-6 animate-spin text-[#6D1123]" />
-                      <span className="font-mono text-xs font-semibold">
-                        Creating live QR link...
+                      <span className="font-mono text-sm font-semibold">
+                        Đang tạo mã QR…
                       </span>
                     </div>
                   ) : qrDataUrl ? (
                     <>
                       <img
                         src={qrDataUrl}
-                        alt="Scan QR code to download photo strip on phone"
+                        alt="Mã QR để tải ảnh về điện thoại"
                         referrerPolicy="no-referrer"
-                        className="h-40 w-40 object-contain"
+                        className="aspect-square w-44 max-w-full object-contain"
                       />
-                      <p className="mt-2 font-mono text-[11px] font-bold tracking-wide text-[#5C1020]">
-                        SCAN WITH PHONE CAMERA TO SAVE
+                      <p className="mt-2 font-mono text-sm font-bold tracking-wide text-[#5C1020]">
+                        Quét mã lấy ảnh. Gửi nhóm chấm độ bá khí.
                       </p>
                       {shareUrl && (
                         <button
@@ -1257,46 +1270,46 @@ export function BoothStudio({
                               setCopied(true);
                               window.setTimeout(() => setCopied(false), 1800);
                             } catch {
-                              showToast('Clipboard unavailable');
+                              showToast('Không sao chép được đường dẫn.');
                             }
                           }}
-                          className="mt-2 inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-[#3A1111]/20 px-3 font-mono text-[10px] font-bold text-[#3A1111] hover:bg-[#3A1111]/10"
+                          className="mt-2 inline-flex min-h-12 items-center gap-1.5 rounded-full border border-[#3A1111]/20 px-3 font-mono text-sm font-bold text-[#3A1111] hover:bg-[#3A1111]/10"
                         >
                           {copied ? (
                             <>
                               <Check className="h-3 w-3" />
-                              <span>COPIED</span>
+                              <span>Đã sao chép</span>
                             </>
                           ) : (
                             <>
                               <Copy className="h-3 w-3" />
-                              <span>COPY LINK</span>
+                              <span>Sao chép đường dẫn</span>
                             </>
                           )}
                         </button>
                       )}
                     </>
                   ) : (
-                    <div className="flex h-36 flex-col items-center justify-center gap-3 px-2">
-                      <p className="font-mono text-xs text-[#6B3B40]">
+                    <div className="flex min-h-40 flex-col items-center justify-center gap-3 px-2">
+                      <p className="font-mono text-sm text-[#6B3B40]">
                         {filledCount === 0
-                          ? 'Snap 4 photos or tap Demo poses first.'
-                          : 'Generate a scannable QR link for guests.'}
+                          ? 'Chưa có ảnh. Chụp, tải ảnh lên hoặc thử với ảnh mẫu.'
+                          : 'Tạo mã QR để khách lấy ảnh về điện thoại.'}
                       </p>
                       <button
                         type="button"
                         disabled={filledCount === 0}
                         onClick={publishStripForQr}
-                        className="min-h-[38px] rounded-full bg-[#6D1123] px-4 font-mono text-xs font-bold text-[#FAF3E8] disabled:opacity-40"
+                        className="min-h-12 rounded-full bg-[#6D1123] px-4 font-mono text-sm font-bold text-[#FAF3E8] disabled:opacity-40"
                       >
-                        GENERATE QR CODE
+                        Tạo mã QR
                       </button>
                     </div>
                   )}
                 </div>
 
                 {publishError && (
-                  <p className="font-mono text-[11px] text-[#F5B7B1]">{publishError}</p>
+                  <p className="font-mono text-sm text-[#F5B7B1]">{publishError}</p>
                 )}
 
                 {/* Direct iPad Share / Save / 4x6 Print Buttons */}
@@ -1311,23 +1324,23 @@ export function BoothStudio({
                         `noir-noel-${sharedRecord?.id || 'strip'}.jpg`,
                         settings.eventTitle
                       );
-                      if (res === 'shared') showToast('Shared via iPad AirDrop.');
-                      else if (res === 'downloaded') showToast('Strip saved.');
+                      if (res === 'shared') showToast('Đã chia sẻ ảnh.');
+                      else if (res === 'downloaded') showToast('Đã tải dải ảnh về.');
                     }}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#F6E9D7] px-3 font-mono text-xs font-bold text-[#3A1111] hover:bg-white disabled:opacity-40"
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#F6E9D7] px-3 font-mono text-sm font-bold text-[#3A1111] hover:bg-white disabled:opacity-40"
                   >
                     <Share className="h-3.5 w-3.5" />
-                    <span>AirDrop</span>
+                    <span>Chia sẻ</span>
                   </button>
 
                   <button
                     type="button"
                     disabled={!activePrintSrc}
                     onClick={() => activePrintSrc && onPrintSheet(activePrintSrc)}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[#F6E9D7]/45 px-3 font-mono text-xs font-bold text-[#F6E9D7] hover:bg-[#F6E9D7]/10 disabled:opacity-40"
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#F6E9D7]/45 px-3 font-mono text-sm font-bold text-[#F6E9D7] hover:bg-[#F6E9D7]/10 disabled:opacity-40"
                   >
                     <Printer className="h-3.5 w-3.5" />
-                    <span>Print 4×6</span>
+                    <span>In 4×6</span>
                   </button>
 
                   <button
@@ -1340,10 +1353,10 @@ export function BoothStudio({
                         `noir-noel-${sharedRecord?.id || 'strip'}.jpg`
                       )
                     }
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full border border-[#F6E9D7]/28 px-3 font-mono text-[11px] text-[#DFC4B8] hover:border-[#F6E9D7] hover:text-[#F6E9D7] disabled:opacity-40"
+                    className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-[#F6E9D7]/28 px-3 font-mono text-sm text-[#DFC4B8] hover:border-[#F6E9D7] hover:text-[#F6E9D7] disabled:opacity-40"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    <span>Save 2×6</span>
+                    <span>Lưu 2×6</span>
                   </button>
 
                   <button
@@ -1356,10 +1369,10 @@ export function BoothStudio({
                         `noir-noel-${sharedRecord?.id || 'print'}-10x15cm.jpg`
                       )
                     }
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full border border-[#F6E9D7]/28 px-3 font-mono text-[11px] text-[#DFC4B8] hover:border-[#F6E9D7] hover:text-[#F6E9D7] disabled:opacity-40"
+                    className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-[#F6E9D7]/28 px-3 font-mono text-sm text-[#DFC4B8] hover:border-[#F6E9D7] hover:text-[#F6E9D7] disabled:opacity-40"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    <span>Save 4×6</span>
+                    <span>Lưu 4×6</span>
                   </button>
                 </div>
               </div>
@@ -1372,13 +1385,13 @@ export function BoothStudio({
               <button
                 type="button"
                 onClick={() => setRightStep((s) => (s > 1 ? ((s - 1) as RightStep) : 1))}
-                className="min-h-[44px] px-2 font-mono text-xs text-[#DFC4B8] hover:text-[#F6E9D7]"
+                className="min-h-12 px-2 font-mono text-sm text-[#DFC4B8] hover:text-[#F6E9D7]"
               >
-                ← Back
+                ← Quay lại
               </button>
             ) : (
-              <span className="font-mono text-[10px] text-[#C9A89B]">
-                {filledCount}/4 ready
+              <span className="font-mono text-sm text-[#C9A89B]">
+                {filledCount}/4 ảnh
               </span>
             )}
 
@@ -1386,14 +1399,14 @@ export function BoothStudio({
               <button
                 type="button"
                 onClick={() => goToStep((rightStep + 1) as RightStep)}
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[#F6E9D7] px-6 font-mono text-xs font-bold tracking-[0.12em] whitespace-nowrap text-[#3A1111] uppercase shadow-md transition-transform duration-150 hover:bg-[#FFF5E8] active:scale-[0.98]"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#F6E9D7] px-6 font-mono text-sm font-bold tracking-[0.12em] whitespace-nowrap text-[#3A1111] uppercase shadow-md transition-transform duration-150 hover:bg-[#FFF5E8] active:scale-[0.98]"
               >
                 <span>
                   {rightStep === 1
-                    ? 'NEXT: LOOK'
+                    ? 'Chọn màu'
                     : rightStep === 2
-                      ? 'NEXT: TEXT'
-                      : 'NEXT: SAVE & QR'}
+                      ? 'Chỉnh chữ'
+                      : 'Lưu ảnh'}
                 </span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
@@ -1404,9 +1417,9 @@ export function BoothStudio({
                   handleClearShots();
                   setRightStep(1);
                 }}
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[#F6E9D7] px-6 font-mono text-xs font-bold tracking-[0.12em] whitespace-nowrap text-[#3A1111] uppercase shadow-md hover:bg-[#FFF5E8]"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#F6E9D7] px-6 font-mono text-sm font-bold tracking-[0.12em] whitespace-nowrap text-[#3A1111] uppercase shadow-md hover:bg-[#FFF5E8]"
               >
-                <span>NEW GUEST</span>
+                <span>Khách tiếp theo</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             )}

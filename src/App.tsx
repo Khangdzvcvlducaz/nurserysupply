@@ -1,5 +1,6 @@
 import { Images, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import boothLogoUrl from './assets/images/dong-khong-em-logo.png';
 import { BoothStudio } from './components/BoothStudio';
 import { GuestShareView } from './components/GuestShareView';
 import { HostDrawer } from './components/HostDrawer';
@@ -9,18 +10,35 @@ import {
   BoothStage,
   DEFAULT_BOOTH_SETTINGS,
   FrameId,
+  localizeEventSubtitle,
   SAMPLE_BOOTH_IMAGES,
   SharedStripRecord,
 } from './types/booth';
 
 const STORAGE_KEY = 'noir-noel-booth-settings-v1';
 
+function BoothLogo() {
+  return (
+    <span className="relative block aspect-[794/540] w-[76px] overflow-hidden sm:w-[106px]">
+      {/* Frame the artwork within the PNG's transparent canvas. */}
+      <img
+        src={boothLogoUrl}
+        alt="ĐÔNG KHÔNG EM? · Cà phê và hát hò"
+        width={1024}
+        height={1024}
+        className="absolute top-[-50.2%] left-[-13.7%] h-auto w-[129%] max-w-none"
+      />
+    </span>
+  );
+}
+
 function loadSavedSettings(): BoothSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_BOOTH_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<BoothSettings>;
-    return { ...DEFAULT_BOOTH_SETTINGS, ...parsed };
+    const settings = { ...DEFAULT_BOOTH_SETTINGS, ...parsed };
+    return { ...settings, eventSubtitle: localizeEventSubtitle(settings.eventSubtitle) };
   } catch {
     return DEFAULT_BOOTH_SETTINGS;
   }
@@ -62,6 +80,10 @@ function BoothKioskApp() {
   const [hostOpen, setHostOpen] = useState(false);
   const [hostTab, setHostTab] = useState<'settings' | 'gallery'>('settings');
   const [printImageSrc, setPrintImageSrc] = useState<string>('');
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [stage]);
 
   const updateSettings = useCallback((patch: Partial<BoothSettings>) => {
     setSettings((prev) => {
@@ -177,25 +199,25 @@ function BoothKioskApp() {
     >
       {/* Top Bar: Cream Sketch-Zine on Landing, Exact Espresso-Wine Pill Header inside Studio */}
       {isStudio ? (
-        <header className="relative z-30 mx-auto flex w-full max-w-[1440px] items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+        <header className="relative z-30 mx-auto flex w-full max-w-[1440px] items-center justify-between gap-2 px-4 py-3.5 sm:gap-4 sm:px-6">
           <button
             type="button"
             onClick={() => setStage('welcome')}
-            title="Return to photobooth entrance"
-            className="inline-flex min-h-[38px] shrink-0 items-center rounded-full border border-[#F6E9D7]/45 px-5 font-mono text-xs font-bold tracking-[0.26em] whitespace-nowrap text-[#F6E9D7] uppercase transition-colors hover:border-[#F6E9D7] hover:bg-[#F6E9D7]/10 focus-visible:outline-none"
+            title="Về trang chủ"
+            className="shrink-0 rounded-lg border border-[#F6E9D7] bg-[#F6EFE6] px-1.5 py-1 transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F6E9D7]"
           >
-            NOIR &amp; NOËL
+            <BoothLogo />
           </button>
 
-          <div className="flex items-center gap-3 sm:gap-5 font-mono text-xs text-[#DFC4B8]">
+          <div className="flex flex-wrap items-center justify-end gap-2 font-mono text-sm text-[#DFC4B8] sm:gap-3">
             <button
               type="button"
               onClick={() =>
                 updateSettings({ soundEnabled: !settings.soundEnabled })
               }
-              className="min-h-[36px] whitespace-nowrap transition-colors hover:text-[#F6E9D7]"
+              className="min-h-12 whitespace-nowrap px-2 transition-colors hover:text-[#F6E9D7]"
             >
-              Sound: {settings.soundEnabled ? 'On' : 'Off'}
+              {settings.soundEnabled ? 'Tắt tiếng' : 'Bật tiếng'}
             </button>
 
             <button
@@ -204,10 +226,10 @@ function BoothKioskApp() {
                 setHostTab('gallery');
                 setHostOpen(true);
               }}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#F6E9D7]/35 px-3.5 whitespace-nowrap text-[#F6E9D7] transition-colors hover:border-[#F6E9D7] hover:bg-[#F6E9D7]/10"
+              className="inline-flex min-h-12 items-center gap-1.5 rounded-full border border-[#F6E9D7]/35 px-3.5 whitespace-nowrap text-[#F6E9D7] transition-colors hover:border-[#F6E9D7] hover:bg-[#F6E9D7]/10"
             >
               <Images className="h-3.5 w-3.5" />
-              <span>Gallery</span>
+              <span>Thư viện</span>
             </button>
 
             <button
@@ -216,22 +238,22 @@ function BoothKioskApp() {
                 setHostTab('settings');
                 setHostOpen(true);
               }}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#F6E9D7]/35 px-3.5 whitespace-nowrap text-[#F6E9D7] transition-colors hover:border-[#F6E9D7] hover:bg-[#F6E9D7]/10"
+              className="inline-flex min-h-12 items-center gap-1.5 rounded-full border border-[#F6E9D7]/35 px-3.5 whitespace-nowrap text-[#F6E9D7] transition-colors hover:border-[#F6E9D7] hover:bg-[#F6E9D7]/10"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Host Setup</span>
-              <span className="sm:hidden">Host</span>
+              <span>Cài đặt</span>
             </button>
           </div>
         </header>
       ) : (
-        <header className="relative z-30 mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
+        <header lang="vi" className="relative z-30 mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
           <button
             type="button"
             onClick={() => setStage('welcome')}
-            className="shrink-0 whitespace-nowrap text-left font-mono text-sm font-bold tracking-[0.14em] text-[#4A0916] uppercase transition-opacity hover:opacity-75 focus-visible:outline-none"
+            title="Về trang chủ"
+            className="shrink-0 rounded-sm transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4A0916]"
           >
-            NOIR &amp; NOËL
+            <BoothLogo />
           </button>
 
           <div className="flex items-center gap-2">
@@ -240,9 +262,10 @@ function BoothKioskApp() {
               onClick={() =>
                 updateSettings({ soundEnabled: !settings.soundEnabled })
               }
-              aria-label="Toggle booth sound"
-              title="Sound effects"
-              className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border-2 border-[#4A0916]/25 bg-[#FCF8F2] text-[#4A0916] transition-colors hover:border-[#4A0916]"
+              aria-label="Âm thanh"
+              aria-pressed={settings.soundEnabled}
+              title={settings.soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
+              className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-lg border-2 border-[#4A0916]/25 bg-[#FCF8F2] text-[#4A0916] transition-colors hover:border-[#4A0916]"
             >
               {settings.soundEnabled ? (
                 <Volume2 className="h-4 w-4 text-[#6D1123]" />
@@ -257,10 +280,11 @@ function BoothKioskApp() {
                 setHostTab('gallery');
                 setHostOpen(true);
               }}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border-2 border-[#4A0916]/25 bg-[#FCF8F2] px-3 font-mono text-[11px] font-bold whitespace-nowrap text-[#4A0916] transition-colors hover:border-[#4A0916]"
+              aria-label="Thư viện ảnh"
+              className="inline-flex min-h-12 min-w-12 items-center justify-center gap-1.5 rounded-lg border-2 border-[#4A0916]/25 bg-[#FCF8F2] px-3 font-mono text-sm font-bold whitespace-nowrap text-[#4A0916] transition-colors hover:border-[#4A0916]"
             >
               <Images className="h-3.5 w-3.5 text-[#6D1123]" />
-              <span className="hidden sm:inline">Gallery</span>
+              <span className="hidden sm:inline">Thư viện ảnh</span>
             </button>
 
             <button
@@ -269,10 +293,10 @@ function BoothKioskApp() {
                 setHostTab('settings');
                 setHostOpen(true);
               }}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border-2 border-[#4A0916] bg-[#FCF8F2] px-3 font-mono text-[11px] font-bold whitespace-nowrap text-[#4A0916] transition-colors hover:bg-[#F3E9DD]"
+              className="inline-flex min-h-12 items-center gap-1.5 rounded-lg border-2 border-[#4A0916] bg-[#FCF8F2] px-3 font-mono text-sm font-bold whitespace-nowrap text-[#4A0916] transition-colors hover:bg-[#F3E9DD]"
             >
               <SlidersHorizontal className="h-3.5 w-3.5 text-[#6D1123]" />
-              <span>Host</span>
+              <span>Cài đặt</span>
             </button>
           </div>
         </header>
@@ -320,7 +344,7 @@ function BoothKioskApp() {
       {/* Dedicated Hidden 10.2 x 15 cm Print Container */}
       {printImageSrc && (
         <div id="print-sheet-root" className="hidden print:flex">
-          <img src={printImageSrc} alt="10.2 x 15 cm photobooth print sheet" />
+          <img src={printImageSrc} alt="Bản in ảnh 10,2 × 15 cm" />
         </div>
       )}
     </div>

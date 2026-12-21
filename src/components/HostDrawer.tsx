@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { BoothSettings, SharedStripRecord } from '../types/booth';
+import { BoothSettings, getStripStyleLabel, SharedStripRecord } from '../types/booth';
 import { triggerFileDownload } from '../utils/shareActions';
 
 interface HostDrawerProps {
@@ -63,7 +63,7 @@ export function HostDrawer({
         .filter((d) => d.kind === 'videoinput')
         .map((d, idx) => ({
           deviceId: d.deviceId,
-          label: d.label || `Camera ${idx + 1} (Grant permission for full name)`,
+          label: d.label || `Máy ảnh ${idx + 1} (cấp quyền để xem tên)`,
         }));
       setCameras(vids);
     } catch {
@@ -125,7 +125,7 @@ export function HostDrawer({
       className="fixed inset-0 z-50 flex justify-end bg-[#24060C]/55 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
-      aria-label="Host Controls and Event Gallery"
+      aria-label="Cài đặt và thư viện ảnh"
     >
       <div className="flex h-full w-full max-w-lg flex-col border-l-[3px] border-[#4A0B18] bg-[#FAF4EC] text-[#2D0A11] shadow-2xl">
         {/* Drawer Header */}
@@ -134,13 +134,13 @@ export function HostDrawer({
             className="text-xl font-bold"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            Host Studio
+            Quản lý buồng chụp
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Host Studio"
-            className="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-[#FAF5EE]/25 text-[#FAF5EE] transition-colors hover:bg-[#7D1328]"
+            aria-label="Đóng bảng cài đặt"
+            className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-xl border border-[#FAF5EE]/25 text-[#FAF5EE] transition-colors hover:bg-[#7D1328]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -154,10 +154,10 @@ export function HostDrawer({
               className="mt-3 text-xl font-bold text-[#2D0A11]"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              Enter Host PIN
+              Nhập mã PIN
             </h3>
-            <p className="mt-1 text-xs text-[#6A454C]">
-              Settings are locked so event guests stay in the booth flow.
+            <p className="mt-1 text-sm text-[#6A454C]">
+              Bảng cài đặt dành cho người phụ trách buồng chụp.
             </p>
             <form
               className="mt-5 flex w-full max-w-xs flex-col gap-3"
@@ -167,7 +167,7 @@ export function HostDrawer({
                   setUnlocked(true);
                   setPinError('');
                 } else {
-                  setPinError('Incorrect PIN. Try again.');
+                  setPinError('Mã PIN chưa đúng. Thử lại nhé.');
                 }
               }}
             >
@@ -176,15 +176,15 @@ export function HostDrawer({
                 inputMode="numeric"
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value)}
-                placeholder="4-digit PIN"
-                className="min-h-[48px] rounded-xl border-2 border-[#4A0B18]/20 bg-white px-4 text-center font-mono text-lg tracking-[0.25em] text-[#2D0A11] focus:border-[#660E20] focus:outline-none"
+                placeholder="Mã PIN"
+                className="min-h-12 rounded-xl border-2 border-[#4A0B18]/20 bg-white px-4 text-center font-mono text-lg tracking-[0.25em] text-[#2D0A11] focus:border-[#660E20] focus:outline-none"
               />
-              {pinError && <p className="text-xs text-[#8F1D32]">{pinError}</p>}
+              {pinError && <p className="text-sm text-[#8F1D32]">{pinError}</p>}
               <button
                 type="submit"
-                className="min-h-[48px] rounded-xl bg-[#660E20] text-sm font-bold text-[#FAF5EE] hover:bg-[#7D1328]"
+                className="min-h-12 rounded-xl bg-[#660E20] text-sm font-bold text-[#FAF5EE] hover:bg-[#7D1328]"
               >
-                Unlock Host Studio
+                Mở khóa cài đặt
               </button>
             </form>
           </div>
@@ -195,13 +195,13 @@ export function HostDrawer({
               <button
                 type="button"
                 onClick={() => setTab('settings')}
-                className={`min-h-[46px] border-b-2 text-xs font-bold tracking-[0.12em] whitespace-nowrap uppercase transition-colors ${
+                className={`min-h-12 border-b-2 text-sm font-bold tracking-[0.12em] whitespace-nowrap uppercase transition-colors ${
                   tab === 'settings'
                     ? 'border-[#660E20] text-[#660E20]'
                     : 'border-transparent text-[#7A565D] hover:text-[#2D0A11]'
                 }`}
               >
-                Booth Settings
+                Cài đặt buồng chụp
               </button>
               <button
                 type="button"
@@ -209,13 +209,13 @@ export function HostDrawer({
                   setTab('gallery');
                   loadGallery();
                 }}
-                className={`min-h-[46px] border-b-2 text-xs font-bold tracking-[0.12em] whitespace-nowrap uppercase transition-colors ${
+                className={`min-h-12 border-b-2 text-sm font-bold tracking-[0.12em] whitespace-nowrap uppercase transition-colors ${
                   tab === 'gallery'
                     ? 'border-[#660E20] text-[#660E20]'
                     : 'border-transparent text-[#7A565D] hover:text-[#2D0A11]'
                 }`}
               >
-                Event Gallery ({strips.length})
+                Thư viện ảnh ({strips.length})
               </button>
             </div>
 
@@ -227,15 +227,15 @@ export function HostDrawer({
                   <section className="space-y-3">
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-bold text-[#660E20]">
-                        External &amp; iPad Camera
+                        Máy ảnh rời và camera iPad
                       </h3>
                       <button
                         type="button"
                         onClick={loadCameras}
-                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#4A0B18]/18 bg-white px-2.5 text-xs font-semibold text-[#660E20] hover:bg-[#F3E9DD]"
+                        className="inline-flex min-h-12 items-center gap-1.5 rounded-lg border border-[#4A0B18]/18 bg-white px-2.5 text-sm font-semibold text-[#660E20] hover:bg-[#F3E9DD]"
                       >
                         <RefreshCw className="h-3.5 w-3.5" />
-                        <span>Refresh</span>
+                        <span>Làm mới</span>
                       </button>
                     </div>
 
@@ -244,10 +244,10 @@ export function HostDrawer({
                       onChange={(e) =>
                         onUpdateSettings({ selectedCameraId: e.target.value })
                       }
-                      className="min-h-[46px] w-full rounded-xl border border-[#4A0B18]/20 bg-white px-3.5 text-sm text-[#2D0A11] focus:border-[#660E20] focus:outline-none"
+                      className="min-h-12 w-full rounded-xl border border-[#4A0B18]/20 bg-white px-3.5 text-base text-[#2D0A11] focus:border-[#660E20] focus:outline-none"
                     >
                       <option value="">
-                        Auto-detect (External USB or Front Camera)
+                        Tự chọn (máy ảnh USB hoặc camera trước)
                       </option>
                       {cameras.map((cam) => (
                         <option key={cam.deviceId} value={cam.deviceId}>
@@ -256,33 +256,32 @@ export function HostDrawer({
                       ))}
                     </select>
 
-                    <p className="text-xs leading-relaxed text-[#6F4D53]">
-                      Connect your DSLR or mirrorless camera to the iPad via a USB-C
-                      UVC / HDMI capture card (iPadOS 17+) and select it above.
+                    <p className="text-sm leading-relaxed text-[#6F4D53]">
+                      Kết nối máy ảnh với iPad qua bộ thu hình USB-C hỗ trợ UVC/HDMI (iPadOS 17 trở lên), rồi chọn máy ở trên.
                     </p>
 
                     <div className="grid grid-cols-2 gap-2.5 pt-1">
-                      <label className="flex min-h-[44px] cursor-pointer items-center justify-between rounded-xl border border-[#4A0B18]/15 bg-white px-3.5 text-xs font-medium">
-                        <span>Mirror live preview</span>
+                      <label className="flex min-h-12 cursor-pointer items-center justify-between rounded-xl border border-[#4A0B18]/15 bg-white px-3.5 text-sm font-medium">
+                        <span>Lật gương khi xem</span>
                         <input
                           type="checkbox"
                           checked={settings.mirrorPreview}
                           onChange={(e) =>
                             onUpdateSettings({ mirrorPreview: e.target.checked })
                           }
-                          className="h-4 w-4 accent-[#660E20]"
+                          className="h-5 w-5 accent-[#660E20]"
                         />
                       </label>
 
-                      <label className="flex min-h-[44px] cursor-pointer items-center justify-between rounded-xl border border-[#4A0B18]/15 bg-white px-3.5 text-xs font-medium">
-                        <span>Mirror saved photo</span>
+                      <label className="flex min-h-12 cursor-pointer items-center justify-between rounded-xl border border-[#4A0B18]/15 bg-white px-3.5 text-sm font-medium">
+                        <span>Lật gương ảnh đã chụp</span>
                         <input
                           type="checkbox"
                           checked={settings.mirrorCaptured}
                           onChange={(e) =>
                             onUpdateSettings({ mirrorCaptured: e.target.checked })
                           }
-                          className="h-4 w-4 accent-[#660E20]"
+                          className="h-5 w-5 accent-[#660E20]"
                         />
                       </label>
                     </div>
@@ -293,12 +292,12 @@ export function HostDrawer({
                   {/* Editable Christmas Event Copy */}
                   <section className="space-y-3">
                     <h3 className="text-sm font-bold text-[#660E20]">
-                      Event Text on Strips &amp; Booth Sign
+                      Chữ trên trang chủ và dải ảnh
                     </h3>
 
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-medium text-[#6A454C]">
-                        Event Headline
+                      <label className="block text-sm font-medium text-[#6A454C]">
+                        Tên sự kiện
                       </label>
                       <input
                         type="text"
@@ -308,13 +307,13 @@ export function HostDrawer({
                           onUpdateSettings({ eventTitle: e.target.value })
                         }
                         placeholder="ĐÔNG KHÔNG EM?"
-                        className="min-h-[44px] w-full rounded-xl border border-[#4A0B18]/20 bg-white px-3.5 text-sm text-[#2D0A11] focus:border-[#660E20] focus:outline-none"
+                        className="min-h-12 w-full rounded-xl border border-[#4A0B18]/20 bg-white px-3.5 text-base text-[#2D0A11] focus:border-[#660E20] focus:outline-none"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-medium text-[#6A454C]">
-                        Event Subtitle
+                      <label className="block text-sm font-medium text-[#6A454C]">
+                        Dòng chữ bên dưới
                       </label>
                       <input
                         type="text"
@@ -323,13 +322,13 @@ export function HostDrawer({
                         onChange={(e) =>
                           onUpdateSettings({ eventSubtitle: e.target.value })
                         }
-                        placeholder="COFFEE & SINGING"
-                        className="min-h-[44px] w-full rounded-xl border border-[#4A0B18]/20 bg-white px-3.5 text-sm text-[#2D0A11] focus:border-[#660E20] focus:outline-none"
+                        placeholder="Cà phê & hát hò"
+                        className="min-h-12 w-full rounded-xl border border-[#4A0B18]/20 bg-white px-3.5 text-base text-[#2D0A11] focus:border-[#660E20] focus:outline-none"
                       />
                     </div>
 
-                    <label className="flex min-h-[44px] cursor-pointer items-center justify-between rounded-xl border border-[#4A0B18]/15 bg-white px-3.5 text-xs font-medium">
-                      <span>Use each frame&apos;s built-in holiday quote</span>
+                    <label className="flex min-h-12 cursor-pointer items-center justify-between rounded-xl border border-[#4A0B18]/15 bg-white px-3.5 text-sm font-medium">
+                      <span>Dùng lời nhắn có sẵn của khung</span>
                       <input
                         type="checkbox"
                         checked={settings.useFrameDefaultTagline}
@@ -338,14 +337,14 @@ export function HostDrawer({
                             useFrameDefaultTagline: e.target.checked,
                           })
                         }
-                        className="h-4 w-4 accent-[#660E20]"
+                        className="h-5 w-5 accent-[#660E20]"
                       />
                     </label>
 
                     {!settings.useFrameDefaultTagline && (
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-medium text-[#6A454C]">
-                          Custom Footer Tagline
+                        <label className="block text-sm font-medium text-[#6A454C]">
+                          Lời nhắn tự viết
                         </label>
                         <input
                           type="text"
@@ -355,7 +354,7 @@ export function HostDrawer({
                             onUpdateSettings({ footerTagline: e.target.value })
                           }
                           placeholder="Đông lạnh nhưng ấm lòng!"
-                          className="min-h-[44px] w-full rounded-xl border border-[#4A0B18]/20 bg-white px-3.5 text-sm text-[#2D0A11] focus:border-[#660E20] focus:outline-none"
+                          className="min-h-12 w-full rounded-xl border border-[#4A0B18]/20 bg-white px-3.5 text-base text-[#2D0A11] focus:border-[#660E20] focus:outline-none"
                         />
                       </div>
                     )}
@@ -366,20 +365,19 @@ export function HostDrawer({
                   {/* Custom Canva PNG Frame Overlay */}
                   <section className="space-y-3">
                     <h3 className="text-sm font-bold text-[#660E20]">
-                      Custom Canva Frame PNG
+                      Khung ảnh Canva
                     </h3>
-                    <p className="text-xs leading-relaxed text-[#6F4D53]">
-                      Drop in a transparent 2×6&quot; vertical PNG (600 × 1765 px ratio)
-                      exported directly from Canva to use your exact custom artwork.
+                    <p className="text-sm leading-relaxed text-[#6F4D53]">
+                      Tải PNG dọc nền trong suốt từ Canva, kích thước 600 × 1765 px.
                     </p>
 
                     <div className="flex items-center gap-2.5">
-                      <label className="inline-flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#660E20]/40 bg-white px-4 text-xs font-bold text-[#660E20] hover:bg-[#F3E9DD]">
+                      <label className="inline-flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#660E20]/40 bg-white px-4 text-sm font-bold text-[#660E20] hover:bg-[#F3E9DD]">
                         <Upload className="h-4 w-4" />
                         <span>
                           {settings.customFrameDataUrl
-                            ? 'Replace Custom PNG Frame'
-                            : 'Upload Transparent PNG Frame'}
+                            ? 'Thay khung PNG'
+                            : 'Tải khung PNG'}
                         </span>
                         <input
                           type="file"
@@ -402,9 +400,9 @@ export function HostDrawer({
                               defaultFrameId: 'bordeaux-santa',
                             })
                           }
-                          className="min-h-[46px] rounded-xl border border-[#660E20]/25 bg-white px-3.5 text-xs font-semibold text-[#8F1D32] hover:bg-[#FBECEF]"
+                          className="min-h-12 rounded-xl border border-[#660E20]/25 bg-white px-3.5 text-sm font-semibold text-[#8F1D32] hover:bg-[#FBECEF]"
                         >
-                          Remove
+                          Gỡ khung
                         </button>
                       )}
                     </div>
@@ -415,7 +413,7 @@ export function HostDrawer({
                   {/* Optional Host Passcode */}
                   <section className="space-y-2">
                     <h3 className="text-sm font-bold text-[#660E20]">
-                      Kiosk Lock PIN (Optional)
+                      Mã PIN khóa cài đặt (không bắt buộc)
                     </h3>
                     <input
                       type="text"
@@ -427,8 +425,8 @@ export function HostDrawer({
                           hostPin: e.target.value.replace(/\D/g, ''),
                         })
                       }
-                      placeholder="Leave blank for open access"
-                      className="min-h-[44px] w-full rounded-xl border border-[#4A0B18]/20 bg-white px-3.5 font-mono text-sm text-[#2D0A11] focus:border-[#660E20] focus:outline-none"
+                      placeholder="Để trống nếu không cần khóa"
+                      className="min-h-12 w-full rounded-xl border border-[#4A0B18]/20 bg-white px-3.5 font-mono text-base text-[#2D0A11] focus:border-[#660E20] focus:outline-none"
                     />
                   </section>
                 </div>
@@ -436,32 +434,31 @@ export function HostDrawer({
                 /* Event Gallery Tab */
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <p className="text-xs text-[#6F4D53]">
-                      Every captured guest strip from this event.
+                    <p className="text-sm text-[#6F4D53]">
+                      Ảnh của khách đã lưu trong sự kiện.
                     </p>
                     <button
                       type="button"
                       onClick={loadGallery}
-                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#4A0B18]/18 bg-white px-2.5 text-xs font-semibold text-[#660E20] hover:bg-[#F3E9DD]"
+                      className="inline-flex min-h-12 items-center gap-1.5 rounded-lg border border-[#4A0B18]/18 bg-white px-2.5 text-sm font-semibold text-[#660E20] hover:bg-[#F3E9DD]"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
-                      <span>Refresh</span>
+                      <span>Làm mới</span>
                     </button>
                   </div>
 
                   {loadingGallery ? (
                     <p className="py-10 text-center text-sm text-[#6F4D53]">
-                      Loading gallery...
+                      Đang mở thư viện ảnh…
                     </p>
                   ) : strips.length === 0 ? (
                     <div className="flex flex-col items-center gap-2 rounded-2xl border border-[#4A0B18]/12 bg-white py-12 text-center">
                       <Camera className="h-7 w-7 text-[#9B7A80]" />
                       <p className="text-sm font-bold text-[#2D0A11]">
-                        No strips captured yet
+                        Chưa có dải ảnh nào
                       </p>
-                      <p className="max-w-xs text-xs text-[#6F4D53]">
-                        Finished guest strips appear here for instant QR re-sharing
-                        and 4×6 reprinting.
+                      <p className="max-w-xs text-sm text-[#6F4D53]">
+                        Ảnh đã lưu sẽ hiện ở đây để chia sẻ lại mã QR hoặc in 4×6.
                       </p>
                     </div>
                   ) : (
@@ -473,7 +470,7 @@ export function HostDrawer({
                         >
                           <img
                             src={item.stripUrl}
-                            alt={`Event strip ${item.id}`}
+                            alt={`Dải ảnh ${item.id}`}
                             referrerPolicy="no-referrer"
                             className="h-28 w-10 shrink-0 rounded-[2px] border border-black/10 object-cover"
                           />
@@ -481,11 +478,11 @@ export function HostDrawer({
                             <p className="truncate text-sm font-bold text-[#2D0A11]">
                               {item.eventTitle}
                             </p>
-                            <p className="mt-0.5 text-xs text-[#6F4D53]">
-                              {item.frameName} · {item.filterName}
+                            <p className="mt-0.5 text-sm text-[#6F4D53]">
+                              {getStripStyleLabel(item)}
                             </p>
-                            <p className="mt-0.5 font-mono text-[11px] text-[#8F6B71] tabular-nums">
-                              {new Date(item.createdAt).toLocaleTimeString([], {
+                            <p className="mt-0.5 font-mono text-sm text-[#8F6B71] tabular-nums">
+                              {new Date(item.createdAt).toLocaleTimeString('vi-VN', {
                                 hour: '2-digit',
                                 minute: '2-digit',
                               })}
@@ -497,7 +494,7 @@ export function HostDrawer({
                                   onOpenStripQr(item);
                                   onClose();
                                 }}
-                                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-[#660E20] px-2.5 text-xs font-semibold text-[#FAF5EE] hover:bg-[#7D1328]"
+                                className="inline-flex min-h-12 items-center gap-1 rounded-lg bg-[#660E20] px-2.5 text-sm font-semibold text-[#FAF5EE] hover:bg-[#7D1328]"
                               >
                                 <QrCode className="h-3.5 w-3.5" />
                                 <span>QR</span>
@@ -505,10 +502,10 @@ export function HostDrawer({
                               <button
                                 type="button"
                                 onClick={() => onPrintStripUrl(item.printUrl)}
-                                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#4A0B18]/18 bg-[#FAF4EC] px-2.5 text-xs font-semibold text-[#2D0A11] hover:border-[#660E20]"
+                                className="inline-flex min-h-12 items-center gap-1 rounded-lg border border-[#4A0B18]/18 bg-[#FAF4EC] px-2.5 text-sm font-semibold text-[#2D0A11] hover:border-[#660E20]"
                               >
                                 <Printer className="h-3.5 w-3.5 text-[#660E20]" />
-                                <span>Print</span>
+                                <span>In</span>
                               </button>
                               <button
                                 type="button"
@@ -518,15 +515,15 @@ export function HostDrawer({
                                     `noir-noel-${item.id}.jpg`
                                   )
                                 }
-                                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#4A0B18]/18 bg-[#FAF4EC] px-2.5 text-xs text-[#2D0A11] hover:border-[#660E20]"
+                                className="inline-flex min-h-12 items-center gap-1 rounded-lg border border-[#4A0B18]/18 bg-[#FAF4EC] px-2.5 text-sm text-[#2D0A11] hover:border-[#660E20]"
                               >
                                 <Download className="h-3.5 w-3.5" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteStrip(item.id)}
-                                aria-label="Delete strip"
-                                className="inline-flex min-h-[34px] items-center justify-center rounded-lg border border-[#4A0B18]/12 px-2 text-xs text-[#8F6B71] hover:text-[#8F1D32]"
+                                aria-label="Xóa dải ảnh"
+                                className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-lg border border-[#4A0B18]/12 px-2 text-sm text-[#8F6B71] hover:text-[#8F1D32]"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>

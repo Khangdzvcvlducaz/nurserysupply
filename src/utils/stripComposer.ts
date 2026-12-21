@@ -416,6 +416,9 @@ function drawEditorialHeaderAndFooter(
 
   const cleanTitle = settings.eventTitle.trim() || 'ĐÔNG KHÔNG EM?';
   const cleanSubtitle = settings.eventSubtitle.trim();
+  const dateStamp = settings.showDateStamp
+    ? `ĐÔNG KHÔNG EM? · ${new Date().toLocaleDateString('vi-VN')}`
+    : '';
 
   ctx.save();
   ctx.textAlign = 'center';
@@ -436,17 +439,10 @@ function drawEditorialHeaderAndFooter(
     ctx.font = 'italic 600 24px "Playfair Display", Georgia, serif';
     ctx.fillText(tagline, STRIP_W / 2, STRIP_H - 118, STRIP_W - 96);
 
-    if (settings.showDateStamp) {
-      const dateText = new Date()
-        .toLocaleDateString('en-US', {
-          month: 'short',
-          day: '2-digit',
-          year: 'numeric',
-        })
-        .toUpperCase();
+    if (dateStamp) {
       ctx.fillStyle = spec.dateColor;
       ctx.font = '500 12px "JetBrains Mono", monospace';
-      ctx.fillText(`NOIR & NOËL · ${dateText}`, STRIP_W / 2, STRIP_H - 72);
+      ctx.fillText(dateStamp, STRIP_W / 2, STRIP_H - 72);
     }
     ctx.restore();
     return;
@@ -489,17 +485,10 @@ function drawEditorialHeaderAndFooter(
   ctx.font = 'italic 600 24px "Playfair Display", Georgia, serif';
   ctx.fillText(tagline, STRIP_W / 2, taglineY, STRIP_W - 96);
 
-  if (settings.showDateStamp) {
-    const dateText = new Date()
-      .toLocaleDateString('en-US', {
-        month: 'short',
-        day: '2-digit',
-        year: 'numeric',
-      })
-      .toUpperCase();
+  if (dateStamp) {
     ctx.fillStyle = spec.dateColor;
     ctx.font = '500 12px "JetBrains Mono", monospace';
-    ctx.fillText(`NOIR & NOËL · ${dateText}`, STRIP_W / 2, dateY);
+    ctx.fillText(dateStamp, STRIP_W / 2, dateY);
   }
 
   ctx.restore();

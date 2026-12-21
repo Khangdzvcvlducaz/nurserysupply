@@ -1,7 +1,7 @@
 export async function sourceToBlob(src: string): Promise<Blob> {
   const res = await fetch(src);
   if (!res.ok) {
-    throw new Error('Could not read image data.');
+    throw new Error('Không đọc được ảnh.');
   }
   return res.blob();
 }
@@ -32,7 +32,7 @@ export async function shareOrDownloadImage(
     ) {
       await navigator.share({
         title,
-        text: `${title} — Christmas Photobooth Strip`,
+        text: `Dải ảnh Giáng sinh · ${title}`,
         files: [file],
       });
       return 'shared';

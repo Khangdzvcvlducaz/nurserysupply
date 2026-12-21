@@ -66,7 +66,7 @@ export function useCameraStream({
         .filter((d) => d.kind === 'videoinput')
         .map((d, idx) => ({
           deviceId: d.deviceId,
-          label: d.label || `Camera ${idx + 1}`,
+          label: d.label || `Máy ảnh ${idx + 1}`,
           isExternal: classifyExternalCamera(d.label || ''),
         }));
       setDevices(videoInputs);
@@ -80,7 +80,7 @@ export function useCameraStream({
     async (preferredDeviceId?: string) => {
       if (!navigator.mediaDevices?.getUserMedia) {
         setStatus('error');
-        setErrorMessage('Camera access requires HTTPS or a supported Safari / Chrome browser.');
+        setErrorMessage('Mở trang qua HTTPS bằng Safari hoặc Chrome để dùng máy ảnh.');
         return;
       }
 
@@ -148,8 +148,8 @@ export function useCameraStream({
       } catch (err) {
         const msg =
           err instanceof DOMException && err.name === 'NotAllowedError'
-            ? 'Camera permission was blocked. Allow camera access in Safari settings or import 4 photos below.'
-            : 'No camera detected. Connect your external USB camera to the iPad, check permission, or import 4 photos.';
+            ? 'Trình duyệt chưa cho dùng máy ảnh. Hãy cấp quyền trong cài đặt hoặc chuyển sang tải ảnh.'
+            : 'Chưa tìm thấy máy ảnh. Kiểm tra quyền truy cập, cắm lại máy ảnh USB hoặc chọn Tải ảnh.';
         setErrorMessage(msg);
         setStatus('error');
       }

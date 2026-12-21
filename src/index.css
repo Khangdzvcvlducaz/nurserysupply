@@ -69,15 +69,56 @@
   color: #f6e9d7;
 }
 
-.studio-scrollbar::-webkit-scrollbar {
-  width: 5px;
+.studio-layout {
+  grid-template-areas:
+    "capture"
+    "preview"
+    "editor";
 }
-.studio-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
+
+.studio-capture {
+  grid-area: capture;
 }
-.studio-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(246, 233, 215, 0.35);
-  border-radius: 9999px;
+
+.studio-preview {
+  grid-area: preview;
+}
+
+.studio-editor {
+  grid-area: editor;
+}
+
+@media (min-width: 44rem) {
+  .studio-layout {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    grid-template-areas:
+      "capture preview"
+      "editor preview";
+  }
+
+  .studio-preview {
+    position: sticky;
+    top: 1rem;
+  }
+}
+
+@media (min-width: 64rem) and (orientation: landscape) {
+  .studio-layout {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.7fr) minmax(0, 1.1fr);
+    grid-template-areas: "capture preview editor";
+  }
+
+  .studio-edit-jump {
+    display: none;
+  }
+
+  .studio-templates {
+    max-height: clamp(8rem, calc(100dvh - 34rem), 23rem);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding-inline-end: 0.25rem;
+    scrollbar-width: thin;
+  }
 }
 
 .no-scrollbar::-webkit-scrollbar {

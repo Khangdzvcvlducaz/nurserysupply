@@ -60,7 +60,7 @@ export function HostDrawer({
     try {
       const all = await navigator.mediaDevices.enumerateDevices();
       const vids = all
-        .filter((d) => d.kind === 'videoinput')
+        .filter((d) => d.kind === 'videoinput' && d.deviceId)
         .map((d, idx) => ({
           deviceId: d.deviceId,
           label: d.label || `Máy ảnh ${idx + 1} (cấp quyền để xem tên)`,
@@ -240,6 +240,7 @@ export function HostDrawer({
                     </div>
 
                     <select
+                      aria-label="Nguồn máy ảnh mặc định"
                       value={settings.selectedCameraId}
                       onChange={(e) =>
                         onUpdateSettings({ selectedCameraId: e.target.value })
@@ -247,8 +248,11 @@ export function HostDrawer({
                       className="min-h-12 w-full rounded-xl border border-[#4A0B18]/20 bg-white px-3.5 text-base text-[#2D0A11] focus:border-[#660E20] focus:outline-none"
                     >
                       <option value="">
-                        Tự chọn (máy ảnh USB hoặc camera trước)
+                        Tự chọn
                       </option>
+                      {settings.selectedCameraId && !cameras.some((cam) => cam.deviceId === settings.selectedCameraId) && (
+                        <option value={settings.selectedCameraId}>Máy ảnh đã lưu</option>
+                      )}
                       {cameras.map((cam) => (
                         <option key={cam.deviceId} value={cam.deviceId}>
                           {cam.label}
@@ -257,7 +261,7 @@ export function HostDrawer({
                     </select>
 
                     <p className="text-sm leading-relaxed text-[#6F4D53]">
-                      Kết nối máy ảnh với iPad qua bộ thu hình USB-C hỗ trợ UVC/HDMI (iPadOS 17 trở lên), rồi chọn máy ở trên.
+                      Trên iPad USB-C chạy iPadOS 17 trở lên, dùng webcam UVC hoặc bộ thu HDMI tương thích UVC. Vào màn chụp và bấm Kiểm tra máy ảnh để xác nhận hình trực tiếp.
                     </p>
 
                     <div className="grid grid-cols-2 gap-2.5 pt-1">

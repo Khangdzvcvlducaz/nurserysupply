@@ -44,6 +44,13 @@ interface BoothStudioProps {
 }
 
 const TOTAL_SHOTS = 4;
+const CAMERA_STATUS_TEXT = {
+  idle: 'Máy ảnh đang tắt',
+  loading: 'Đang mở máy ảnh',
+  waiting: 'Đã mở thiết bị, đang đợi hình',
+  ready: 'Đã nhận hình trực tiếp',
+  error: 'Chưa nhận được hình',
+};
 
 export function BoothStudio({
   settings,
@@ -74,6 +81,8 @@ export function BoothStudio({
   const [isShooting, setIsShooting] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [flashVisible, setFlashVisible] = useState(false);
+  const [cameraCheckOpen, setCameraCheckOpen] = useState(false);
+  const [cameraTestShot, setCameraTestShot] = useState<string | null>(null);
 
   const [livePreview, setLivePreview] = useState<ComposedOutput | null>(null);
   const [largePreviewSrc, setLargePreviewSrc] = useState('');
@@ -95,22 +104,19 @@ export function BoothStudio({
   const editorRef = useRef<HTMLDivElement | null>(null);
   const previewDialogRef = useRef<HTMLDialogElement | null>(null);
   const publishRequest = useRef<AbortController | null>(null);
-  const updateSelectedCamera = useCallback((deviceId: string) => {
-    onUpdateSettings({ selectedCameraId: deviceId });
-  }, [onUpdateSettings]);
 
   const {
     videoRef,
     devices,
-    activeDeviceId,
+    cameraSignal,
     status: cameraStatus,
     errorMessage: cameraError,
     startCamera,
+    refreshDevices,
     captureFrame,
   } = useCameraStream({
     active: inputMode === 'camera',
     selectedCameraId: settings.selectedCameraId,
-    onSelectCamera: updateSelectedCamera,
   });
 
   const clearAllTimers = useCallback(() => {
@@ -147,6 +153,18 @@ export function BoothStudio({
       if (mountedRef.current) setToast('');
     }, 2600);
   }, []);
+
+  useEffect(() => {
+    setCameraTestShot(null);
+  }, [cameraStatus, settings.selectedCameraId]);
+
+  useEffect(() => {
+    if (cameraStatus === 'ready' || !isShooting) return;
+    clearAllTimers();
+    setIsShooting(false);
+    setCountdown(null);
+    showToast('Đã dừng lượt chụp vì mất hình từ máy ảnh.');
+  }, [cameraStatus, clearAllTimers, isShooting, showToast]);
 
   // Re-compose the center LIVE PRINT PREVIEW whenever shots, filter, frame, grain, or event copy change
   useEffect(() => {
@@ -348,18 +366,9 @@ export function BoothStudio({
     onUpdateSettings({ countdownSeconds: next });
   };
 
-  const handleFlipCamera = () => {
-    if (devices.length <= 1) {
-      startCamera(settings.selectedCameraId);
-      showToast(devices[0]?.label || 'Đã dò lại máy ảnh');
-      return;
-    }
-    const currentId = settings.selectedCameraId || activeDeviceId;
-    const currentIndex = devices.findIndex((d) => d.deviceId === currentId);
-    const nextCam = devices[(currentIndex + 1) % devices.length];
-    onUpdateSettings({ selectedCameraId: nextCam.deviceId });
-    showToast(`Đã chuyển sang ${nextCam.label}`);
-  };
+  const cameraIsReady = cameraStatus === 'ready' && cameraSignal !== null;
+  const selectedCameraMissing = Boolean(settings.selectedCameraId) &&
+    !devices.some((device) => device.deviceId === settings.selectedCameraId);
 
   const handleLoadDemoPoses = () => {
     clearAllTimers();
@@ -634,12 +643,15 @@ export function BoothStudio({
                 )}
 
                 {/* Camera Loading / Error Overlay */}
-                {cameraStatus === 'loading' && (
+                {(cameraStatus === 'loading' || cameraStatus === 'waiting') && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-[#24090A]/92 p-4 text-center">
                     <RefreshCw className="h-6 w-6 animate-spin text-[#F6E9D7]" />
                     <span className="font-mono text-sm text-[#DFC4B8]">
-                      Đang kết nối máy ảnh…
+                      {CAMERA_STATUS_TEXT[cameraStatus]}…
                     </span>
+                    {cameraStatus === 'loading' && (
+                      <p className="text-sm text-[#DFC4B8]">Nếu trình duyệt hỏi, bấm Cho phép Camera.</p>
+                    )}
                   </div>
                 )}
 
@@ -652,7 +664,7 @@ export function BoothStudio({
                     <div className="flex flex-wrap items-center justify-center gap-2.5">
                       <button
                         type="button"
-                        onClick={() => startCamera(settings.selectedCameraId)}
+                        onClick={startCamera}
                         className="min-h-12 rounded-full bg-[#F6E9D7] px-4 font-mono text-sm font-bold text-[#3A1111]"
                       >
                         Thử lại
@@ -665,6 +677,12 @@ export function BoothStudio({
                         Tải ảnh lên
                       </button>
                     </div>
+                  </div>
+                )}
+                {cameraIsReady && (
+                  <div className="pointer-events-none absolute inset-x-3 bottom-3 rounded-md bg-black/70 px-2.5 py-1.5 text-sm font-medium text-[#F6E9D7]">
+                    <span className="block truncate">{cameraSignal.label}</span>
+                    <span>{cameraSignal.width} × {cameraSignal.height} px</span>
                   </div>
                 )}
               </>
@@ -710,14 +728,15 @@ export function BoothStudio({
             <button
               type="button"
               disabled={isShooting}
-              onClick={handleFlipCamera}
-              title={
-                devices.find((d) => d.deviceId === (settings.selectedCameraId || activeDeviceId))
-                  ?.label || 'Đổi máy ảnh đang kết nối'
-              }
+              onClick={() => {
+                setInputMode('camera');
+                setCameraCheckOpen(inputMode === 'upload' || !cameraCheckOpen);
+              }}
+              aria-expanded={cameraCheckOpen && inputMode === 'camera'}
+              aria-controls="camera-check-panel"
               className="min-h-12 rounded-full border border-[#F6E9D7]/30 bg-transparent px-2 font-mono text-sm leading-tight text-[#F6E9D7] transition-colors hover:border-[#F6E9D7]/70 disabled:opacity-45"
             >
-              Đổi máy ảnh
+              Kiểm tra máy ảnh
             </button>
 
             <button
@@ -735,12 +754,71 @@ export function BoothStudio({
             </button>
           </div>
 
+          {cameraCheckOpen && inputMode === 'camera' && (
+            <section id="camera-check-panel" aria-label="Kết quả kiểm tra máy ảnh" className="space-y-3 rounded-xl border border-[#F6E9D7]/30 bg-[#25090A] p-3 text-sm text-[#F6E9D7]">
+              <div role="status" className="space-y-1">
+                <p className="font-bold">{CAMERA_STATUS_TEXT[cameraStatus]}</p>
+                {cameraIsReady && (
+                  <p className="break-words text-[#DFC4B8]">
+                    {cameraSignal.label} · {cameraSignal.width} × {cameraSignal.height} px
+                    {cameraSignal.frameRate ? ` · ${Math.round(cameraSignal.frameRate)} hình/giây` : ''}
+                  </p>
+                )}
+                {cameraIsReady && settings.selectedCameraId && (
+                  <p className="text-[#F2D398]">
+                    {cameraSignal.deviceId === settings.selectedCameraId ? 'Đúng thiết bị đã chọn.' : 'Trình duyệt chưa cung cấp ID nguồn. Hãy đối chiếu hình trực tiếp.'}
+                  </p>
+                )}
+                {cameraError && <p className="text-[#F5B7B1]">{cameraError}</p>}
+              </div>
+              <label className="block space-y-1.5">
+                <span className="block font-medium">Nguồn máy ảnh</span>
+                <select
+                  value={settings.selectedCameraId}
+                  disabled={isShooting}
+                  onChange={(event) => onUpdateSettings({ selectedCameraId: event.target.value })}
+                  className="min-h-12 w-full rounded-lg border border-[#F6E9D7]/30 bg-[#340E0F] px-3 text-base"
+                >
+                  <option value="">Tự chọn</option>
+                  {selectedCameraMissing && <option value={settings.selectedCameraId}>Máy ảnh đã lưu</option>}
+                  {devices.map((device) => <option key={device.deviceId} value={device.deviceId}>{device.label}</option>)}
+                </select>
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={refreshDevices} className="min-h-12 rounded-lg border border-[#F6E9D7]/35 px-3 font-medium">
+                  Dò thiết bị
+                </button>
+                <button type="button" disabled={isShooting} onClick={startCamera} className="min-h-12 rounded-lg border border-[#F6E9D7]/35 px-3 font-medium disabled:opacity-40">
+                  Kết nối lại
+                </button>
+                <button
+                  type="button"
+                  disabled={!cameraIsReady || isShooting}
+                  onClick={() => {
+                    const photo = captureFrame(settings.mirrorCaptured);
+                    if (photo) setCameraTestShot(photo);
+                    else showToast('Chưa đọc được khung hình để chụp thử.');
+                  }}
+                  className="min-h-12 rounded-lg bg-[#F6E9D7] px-3 font-bold text-[#3A1111] disabled:opacity-40"
+                >
+                  Chụp thử
+                </button>
+              </div>
+              {cameraTestShot ? (
+                <img src={cameraTestShot} alt="Ảnh thử từ nguồn máy ảnh đang dùng" className="max-h-48 w-full rounded-lg object-contain" />
+              ) : (
+                <p className="text-[#DFC4B8]">Đưa tay trước ống kính bạn muốn dùng, xem hình có đổi rồi bấm Chụp thử.</p>
+              )}
+            </section>
+          )}
+
           {/* Primary Cream Shutter Pill Row: [ ● SNAP 4-SHOT STRIP ] [ SNAP 1 ] */}
           <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={handleSnapFourStrip}
-              className="inline-flex min-h-14 flex-1 items-center justify-center gap-2.5 rounded-full bg-[#F6E9D7] px-3 font-mono text-base font-bold text-[#3A1111] shadow-md transition-transform duration-150 hover:bg-[#FFF5E8] active:scale-[0.98]"
+              disabled={!isShooting && !cameraIsReady}
+              className="inline-flex min-h-14 flex-1 items-center justify-center gap-2.5 rounded-full bg-[#F6E9D7] px-3 font-mono text-base font-bold text-[#3A1111] shadow-md transition-transform duration-150 hover:bg-[#FFF5E8] active:scale-[0.98] disabled:opacity-40"
             >
               <span
                 aria-hidden="true"
@@ -1185,7 +1263,7 @@ export function BoothStudio({
             {rightStep === 3 && (
               <div className="space-y-3.5">
                 <span className="block font-mono text-sm font-bold tracking-[0.12em] text-[#F6E9D7] uppercase">
-                  Tên sự kiện và máy ảnh
+                  Tên sự kiện
                 </span>
 
                 <div className="space-y-1">
@@ -1220,26 +1298,6 @@ export function BoothStudio({
                   Tên sự kiện và dòng chữ bên dưới hiện ở trang chủ và trang nhận ảnh. Chữ in trên khung theo thiết kế gốc.
                 </p>
 
-                {devices.length > 0 && (
-                  <div className="space-y-1 pt-1">
-                    <label className="block font-mono text-sm text-[#C9A89B]">
-                      Chọn máy ảnh
-                    </label>
-                    <select
-                      value={settings.selectedCameraId || activeDeviceId}
-                      onChange={(e) =>
-                        onUpdateSettings({ selectedCameraId: e.target.value })
-                      }
-                      className="min-h-12 w-full rounded-xl border border-[#F6E9D7]/25 bg-[#25090A] px-3 font-mono text-base text-[#F6E9D7] focus:border-[#F6E9D7] focus:outline-none"
-                    >
-                      {devices.map((cam) => (
-                        <option key={cam.deviceId} value={cam.deviceId}>
-                          {cam.isExternal ? `Máy rời · ${cam.label}` : cam.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
               </div>
             )}
 
